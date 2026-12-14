@@ -166,3 +166,24 @@ The four feeders in the benchmark tasks (rochester, stowe, south_hero, glover) a
 
 **Fixed task count.**
 `tasks.py` enforces exactly 20 tasks per family and 200 total. If you fork the benchmark and add or remove tasks, update the assertions in `load_benchmark_cases()` accordingly.
+
+## License and Attribution
+
+The original benchmark queries, canonical workflow JSON records, tool manifest,
+and documentation are licensed under [CC BY 4.0](LICENSE-DATA). Original source
+code, including the Python reference scripts, is licensed under the
+[MIT License](LICENSE-MIT). See [LICENSE](LICENSE) for the full scope,
+activation terms, and exclusions. Third-party materials and proprietary utility
+data are not relicensed; input datasets in `data/inputs/` are excluded unless
+separately licensed.
+
+When sharing licensed benchmark material, provide appropriate credit, link to
+this repository and the CC BY 4.0 license, and indicate modifications as required
+by that license. If you use DistGrid-AgentBench in academic research, please cite:
+
+> Emmanuel O. Badmus and Amritanshu Pandey, “PowerDAG: Supervisory Agentic AI
+> System for Automating Distribution Grid Analysis,” arXiv:2603.17418, 2026.
+> https://doi.org/10.48550/arXiv.2603.17418
+
+Citation metadata is available in [CITATION.cff](CITATION.cff). For reproducible
+experiments, please also report the repository commit used in your evaluation.
