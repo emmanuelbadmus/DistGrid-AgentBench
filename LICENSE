@@ -1,0 +1,34 @@
+# DistGrid-AgentBench licensing
+
+These terms take effect upon adoption on the repository's default branch by the authorized rights holders. Until then, this proposal does not grant a license.
+
+## Benchmark and documentation — CC BY 4.0
+
+The original benchmark queries, canonical workflow JSON records, tool manifest,
+and documentation in this repository are licensed under the Creative Commons
+Attribution 4.0 International license (CC BY 4.0). This includes
+`benchmark/tasks.jsonl`, `benchmark/tasks/**/workflows.json`,
+`data/tool_manifest.json`, `README.md`, and `docs/`.
+See [LICENSE-DATA](LICENSE-DATA) and
+https://creativecommons.org/licenses/by/4.0/.
+
+Credit DistGrid-AgentBench, Emmanuel O. Badmus and Amritanshu Pandey, provide
+the repository URL and a link to CC BY 4.0, and indicate changes where required
+by the license. The preferred academic citation is given in
+[CITATION.cff](CITATION.cff).
+
+## Software — MIT
+
+Original software in `distgrid_bench/`, Python reference scripts in
+`benchmark/tasks/`, and original software build/configuration files
+are licensed under the MIT License. See [LICENSE-MIT](LICENSE-MIT).
+Preserve the copyright and license notices as required by that license.
+Academic users are encouraged to cite PowerDAG as described in the README.
+
+## Exclusions
+
+The above licenses cover only material for which the repository's rights holders
+can grant the relevant rights. They do not extend to third-party materials
+subject to separate terms, proprietary utility feeder and GIS data, proprietary
+network tool implementations, or input datasets in `data/inputs/` (unless
+separately licensed). No rights to omitted proprietary material are granted.
