@@ -55,7 +55,7 @@
   },
   {
     "id": "002",
-    "query": "Run Rochester for March 18, 2025, 8 PM through an L2 infeasibility check. Use IPOPT with max 500 iterations, then return the infeasible-current map.",
+    "query": "Run Rochester for March 18, 2025, 8 PM through an L2 infeasibility check. Use IPOPT with max 500 iterations, then return the infeasible-current map. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -194,7 +194,7 @@
   },
   {
     "id": "004",
-    "query": "For Glover, use the 2025-03-21 18:00 case, then run a sparse L1 infeasibility screen with tolerance 1e-6. Report the five largest infeasible-current buses and the solved voltage map.",
+    "query": "For Glover, use the 2025-03-21 18:00 case, then run a sparse L1 infeasibility screen with tolerance 1e-6. Report the five largest infeasible-current buses and the solved voltage map. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -266,7 +266,7 @@
   },
   {
     "id": "005",
-    "query": "Diagnose infeasibility for Stowe on March 22, 2025 at 4 PM using sparse current slack variables instead of an ordinary power-flow solve. Use voltage limits 0.95 to 1.05 p.u., allow transformer loading up to 115 percent, rank the ten largest infeasible-current buses, and export resulting voltages to CSV.",
+    "query": "Diagnose infeasibility for Stowe on March 22, 2025 at 4 PM using sparse current slack variables instead of an ordinary power-flow solve. Use voltage limits 0.95 to 1.05 p.u., allow transformer loading up to 115 percent, rank the ten largest infeasible-current buses, and export resulting voltages to CSV. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -440,7 +440,7 @@
   },
   {
     "id": "007",
-    "query": "Run Stowe for March 23, 2025, 10:00 AM through an L2 infeasibility study. Use voltage limits 0.94 to 1.06 p.u., keep buses 10, 25, and 36 within 0.98 to 1.02 p.u., cap transformer loading at 115 percent, use tolerance 1e-6 and max 1000 iterations, and include infeasible-current and voltage maps.",
+    "query": "Run Stowe for March 23, 2025, 10:00 AM through an L2 infeasibility study. Use voltage limits 0.94 to 1.06 p.u., keep buses 10, 25, and 36 within 0.98 to 1.02 p.u., cap transformer loading at 115 percent, use tolerance 1e-6 and max 1000 iterations, and include infeasible-current and voltage maps. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -534,7 +534,7 @@
   },
   {
     "id": "008",
-    "query": "Use Stowe on 03/20/2025 at 22:00 for the sparse L1 current-slack infeasibility formulation with cable and transformer constraints both capped at 110 percent. Use tolerance 1e-4 and max 300 iterations, then map infeasible-current magnitude first and the resulting voltage profile second.",
+    "query": "Use Stowe on 03/20/2025 at 22:00 for the sparse L1 current-slack infeasibility formulation with cable and transformer constraints both capped at 110 percent. Use tolerance 1e-4 and max 300 iterations, then map infeasible-current magnitude first and the resulting voltage profile second. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -620,7 +620,7 @@
   },
   {
     "id": "009",
-    "query": "Hold South Hero buses 5, 12, and 20 within a 0.98 to 1.02 p.u. voltage band during the 2025-03-19 14:00 L2 infeasibility screen, other buses should have a 0.95 to 1.05 p.u. global voltage band, and show both maps plus the five worst buses.",
+    "query": "Hold South Hero buses 5, 12, and 20 within a 0.98 to 1.02 p.u. voltage band during the 2025-03-19 14:00 L2 infeasibility screen, other buses should have a 0.95 to 1.05 p.u. global voltage band, and show both maps plus the five worst buses. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -715,7 +715,7 @@
   },
   {
     "id": "010",
-    "query": "For Stowe, run the March 23, 2025 10 AM sparse L1 infeasibility screen using voltage limits 0.95 to 1.05 p.u., buses 10, 25, and 36 tightened to 0.985 to 1.015 p.u., transformer loading capped at 115 percent, tolerance 1e-6, and max 500 iterations. Save solved voltages as CSV and create a voltage map.",
+    "query": "For Stowe, run the March 23, 2025 10 AM sparse L1 infeasibility screen using voltage limits 0.95 to 1.05 p.u., buses 10, 25, and 36 tightened to 0.985 to 1.015 p.u., transformer loading capped at 115 percent, tolerance 1e-6, and max 500 iterations. Save solved voltages as CSV and create a voltage map. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -900,7 +900,7 @@
   },
   {
     "id": "012",
-    "query": "Use South Hero at 10:00 on 22 Mar 2025 for a sparse L1 infeasibility check with buses 8, 16, and 24 held to 0.98 to 1.02 p.u. inside a 0.94 to 1.06 p.u. global band. Cap transformer loading at 105 percent, export voltages to JSON, and list the ten strongest infeasible-current locations.",
+    "query": "Use South Hero at 10:00 on 22 Mar 2025 for a sparse L1 infeasibility check with buses 8, 16, and 24 held to 0.98 to 1.02 p.u. inside a 0.94 to 1.06 p.u. global band. Cap transformer loading at 105 percent, export voltages to JSON, and list the ten strongest infeasible-current locations. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -994,7 +994,7 @@
   },
   {
     "id": "013",
-    "query": "Run the Glover sparse L1 infeasible-current screen for March 20, 2025, 09:00 with cable loading capped at 112 percent and transformer loading capped at 108 percent. Return the three largest current-slack buses and a JSON voltage export.",
+    "query": "Run the Glover sparse L1 infeasible-current screen for March 20, 2025, 09:00 with cable loading capped at 112 percent and transformer loading capped at 108 percent. Return the three largest current-slack buses and a JSON voltage export. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1170,7 +1170,7 @@
   },
   {
     "id": "015",
-    "query": "Use Rochester at March 18, 2025, 18:00 for an L2 constrained infeasibility stress check with a 0.95 to 1.05 p.u. voltage band overall, tighter limits of 0.98 to 1.02 p.u. on buses 1, 25, and 67, and transformer loading capped at 107 percent. Show the worst five infeasible-current locations and both maps.",
+    "query": "Use Rochester at March 18, 2025, 18:00 for an L2 constrained infeasibility stress check with a 0.95 to 1.05 p.u. voltage band overall, tighter limits of 0.98 to 1.02 p.u. on buses 1, 25, and 67, and transformer loading capped at 107 percent. Show the worst five infeasible-current locations and both maps. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1271,7 +1271,7 @@
   },
   {
     "id": "016",
-    "query": "Run an L2 infeasibility check on Rochester for 03/18/2025 6 PM with voltage limits 0.94 to 1.06 p.u. and transformer loading capped at 110 percent. I only need the top three infeasible-current buses plus voltage and infeasibility maps.",
+    "query": "Run an L2 infeasibility check on Rochester for 03/18/2025 6 PM with voltage limits 0.94 to 1.06 p.u. and transformer loading capped at 110 percent. I only need the top three infeasible-current buses plus voltage and infeasibility maps. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1368,7 +1368,7 @@
   },
   {
     "id": "017",
-    "query": "Glover on 2025-03-20 at 12:00 needs a sparse L1 infeasibility pass with a 0.96 to 1.04 p.u. voltage band and transformer loading capped at 108 percent. Save voltages as JSON, list the five largest infeasible-current buses, and map infeasible currents.",
+    "query": "Glover on 2025-03-20 at 12:00 needs a sparse L1 infeasibility pass with a 0.96 to 1.04 p.u. voltage band and transformer loading capped at 108 percent. Save voltages as JSON, list the five largest infeasible-current buses, and map infeasible currents. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1462,7 +1462,7 @@
   },
   {
     "id": "018",
-    "query": "Check Rochester at 2025-03-18 20:00:00 with L2 infeasibility, voltage limits 0.96 to 1.04 p.u., cable loading capped at 108 percent, and transformer loading capped at 112 percent. Return the infeasible-current map, top five infeasible-current buses, and voltage sanity check.",
+    "query": "Check Rochester at 2025-03-18 20:00:00 with L2 infeasibility, voltage limits 0.96 to 1.04 p.u., cable loading capped at 108 percent, and transformer loading capped at 112 percent. Return the infeasible-current map, top five infeasible-current buses, and voltage sanity check. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1559,7 +1559,7 @@
   },
   {
     "id": "019",
-    "query": "Run the full constrained Rochester infeasibility investigation for March 19, 2025 at 3 PM: use L2 current slack, keep buses 14, 32, and 55 within 0.98 to 1.02 p.u. inside a 0.94 to 1.06 p.u. global band, cap transformer loading at 105 percent and cable current at 108 percent, map currents, export voltages to CSV, and list the ten largest infeasible-current buses.",
+    "query": "Run the full constrained Rochester infeasibility investigation for March 19, 2025 at 3 PM: use L2 current slack, keep buses 14, 32, and 55 within 0.98 to 1.02 p.u. inside a 0.94 to 1.06 p.u. global band, cap transformer loading at 105 percent and cable current at 108 percent, map currents, export voltages to CSV, and list the ten largest infeasible-current buses. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",

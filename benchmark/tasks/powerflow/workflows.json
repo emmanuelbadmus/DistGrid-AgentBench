@@ -107,7 +107,7 @@
   },
   {
     "id": "005",
-    "query": "Use the South Hero feeder at 19:00 on March 17, 2025, solve steady-state power flow, and list voltage magnitude and angle for the first 20 buses.",
+    "query": "Use the South Hero feeder at 19:00 on March 17, 2025, solve steady-state power flow, and list voltage magnitude and angle for the first 20 buses. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -220,7 +220,7 @@
   },
   {
     "id": "007",
-    "query": "Solve the Rochester feeder at 10 PM on March 19, 2025, tolerance 1e-3, maximum 100 iterations, and export bus voltage results to CSV.",
+    "query": "Solve the Rochester feeder at 10 PM on March 19, 2025, tolerance 1e-3, maximum 100 iterations, and export bus voltage results to CSV. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -280,7 +280,7 @@
   },
   {
     "id": "008",
-    "query": "Run Glover power flow for March 18, 2025 at 11:00 AM, then check whether any solved bus voltages violate normal limits.",
+    "query": "Run Glover power flow for March 18, 2025 at 11:00 AM, then check whether any solved bus voltages violate normal limits. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -338,7 +338,7 @@
   },
   {
     "id": "009",
-    "query": "For Stowe on 2025-03-20 at 15:00, solve power flow, check voltage-limit problems, then show the first 10 solved bus voltages.",
+    "query": "For Stowe on 2025-03-20 at 15:00, solve power flow, check voltage-limit problems, then show the first 10 solved bus voltages. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -402,7 +402,7 @@
   },
   {
     "id": "010",
-    "query": "Apply a 112 percent cable-current limit during the South Hero 2025-03-21 08:00 power-flow case, then report whether voltages violate limits.",
+    "query": "Apply a 112 percent cable-current limit during the South Hero 2025-03-21 08:00 power-flow case, then report whether voltages violate limits. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -466,7 +466,7 @@
   },
   {
     "id": "011",
-    "query": "Run constrained power flow on Stowe at 9 AM on March 21, 2025 with voltage limits from 0.96 to 1.04 p.u., then export solved voltages to CSV.",
+    "query": "Run constrained power flow on Stowe at 9 AM on March 21, 2025 with voltage limits from 0.96 to 1.04 p.u., then export solved voltages to CSV. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -601,7 +601,7 @@
   },
   {
     "id": "013",
-    "query": "Run Rochester steady-state three-phase power flow from 2025-03-19T22:00, then check voltage violations and plot bus voltage magnitudes.",
+    "query": "Run Rochester steady-state three-phase power flow from 2025-03-19T22:00, then check voltage violations and plot bus voltage magnitudes. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -739,7 +739,7 @@
   },
   {
     "id": "015",
-    "query": "Solve South Hero steady-state power flow from 2025-03-17 19:00. Export per-phase bus voltages to JSON, check voltage violations, and list the first 20 bus voltages.",
+    "query": "Solve South Hero steady-state power flow from 2025-03-17 19:00. Export per-phase bus voltages to JSON, check voltage violations, and list the first 20 bus voltages. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -810,7 +810,7 @@
   },
   {
     "id": "016",
-    "query": "Run Rochester power flow at 2 PM on March 22, 2025 with a transformer loading limit of 95 percent, then check voltage violations and export bus voltages to JSON.",
+    "query": "Run Rochester power flow at 2 PM on March 22, 2025 with a transformer loading limit of 95 percent, then check voltage violations and export bus voltages to JSON. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -881,7 +881,7 @@
   },
   {
     "id": "017",
-    "query": "Use Glover at noon on March 20, 2025 for a distribution feeder power-flow solve, check solved voltages, save the voltage map, and export voltage results to CSV.",
+    "query": "Use Glover at noon on March 20, 2025 for a distribution feeder power-flow solve, check solved voltages, save the voltage map, and export voltage results to CSV. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1037,7 +1037,7 @@
   },
   {
     "id": "019",
-    "query": "Solve the Glover feeder for March 21, 2025 at 6 PM. Use voltage limits 0.96 to 1.04 p.u., transformer loading capped at 102 percent, cable current capped at 105 percent, tolerance 1e-5, and max 300 iterations. Check voltage violations, show the first 20 solved bus voltages, create a voltage map, and export voltages to JSON.",
+    "query": "Solve the Glover feeder for March 21, 2025 at 6 PM. Use voltage limits 0.96 to 1.04 p.u., transformer loading capped at 102 percent, cable current capped at 105 percent, tolerance 1e-5, and max 300 iterations. Check voltage violations, show the first 20 solved bus voltages, create a voltage map, and export voltages to JSON. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",

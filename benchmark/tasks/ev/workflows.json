@@ -47,7 +47,7 @@
   },
   {
     "id": "003",
-    "query": "Find an EV placement for Stowe at 10 AM on March 23, 2025 that serves at least 200 kW using sparse placement to concentrate on the highest-demand sites, then summarize selected chargers with pole IDs, phases, and coordinates.",
+    "query": "Find an EV placement for Stowe at 10 AM on March 23, 2025 that serves at least 200 kW using sparse placement to concentrate on the highest-demand sites, then summarize selected chargers with pole IDs, phases, and coordinates. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -344,7 +344,7 @@
   },
   {
     "id": "007",
-    "query": "Place EV chargers for Rochester on 03/19/2025 at 3 PM using sparse placement, check the voltage impact at those buses, and export the voltage results to CSV plus the placement results to JSON.",
+    "query": "Place EV chargers for Rochester on 03/19/2025 at 3 PM using sparse placement, check the voltage impact at those buses, and export the voltage results to CSV plus the placement results to JSON. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -520,7 +520,7 @@
   },
   {
     "id": "009",
-    "query": "Test Rochester at 6 PM on March 18, 2025 with EV demand increased by 20 percent and up to four sites, balancing demand evenly across chargers, then report whether EV-bus voltages stay within 0.95 to 1.05 p.u.",
+    "query": "Test Rochester at 6 PM on March 18, 2025 with EV demand increased by 20 percent and up to four sites, balancing demand evenly across chargers, then report whether EV-bus voltages stay within 0.95 to 1.05 p.u. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -608,7 +608,7 @@
   },
   {
     "id": "010",
-    "query": "Find a South Hero EV placement for March 17, 2025 at 09:00 that respects a 90 percent transformer loading cap using sparse placement, and export the placement as JSON.",
+    "query": "Find a South Hero EV placement for March 17, 2025 at 09:00 that respects a 90 percent transformer loading cap using sparse placement, and export the placement as JSON. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -683,7 +683,7 @@
   },
   {
     "id": "011",
-    "query": "Screen an EV placement for Glover at 2025-03-20T12:00 under 107 percent transformer loading and 115 percent cable ampacity using sparse placement, then show the top three EV-served buses and the map.",
+    "query": "Screen an EV placement for Glover at 2025-03-20T12:00 under 107 percent transformer loading and 115 percent cable ampacity using sparse placement, then show the top three EV-served buses and the map. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -867,7 +867,7 @@
   },
   {
     "id": "013",
-    "query": "Pick up to five Rochester EV charger sites for 8 PM on March 19, 2025 that serve at least 300 kW while keeping voltages within 0.95 to 1.05 p.u. and transformer loading capped at 105 percent using sparse placement. Also list the top five EV-served buses.",
+    "query": "Pick up to five Rochester EV charger sites for 8 PM on March 19, 2025 that serve at least 300 kW while keeping voltages within 0.95 to 1.05 p.u. and transformer loading capped at 105 percent using sparse placement. Also list the top five EV-served buses. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -958,7 +958,7 @@
   },
   {
     "id": "014",
-    "query": "Run Glover at 6 PM on March 21, 2025 as a tight two-charger deployment with charger demand increased by 10 percent, distributing demand evenly across sites. Keep cable loading capped at 105 percent, then check selected EV-bus voltage impacts, report the top five EV-served buses, and map the sites.",
+    "query": "Run Glover at 6 PM on March 21, 2025 as a tight two-charger deployment with charger demand increased by 10 percent, distributing demand evenly across sites. Keep cable loading capped at 105 percent, then check selected EV-bus voltage impacts, report the top five EV-served buses, and map the sites. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1052,7 +1052,7 @@
   },
   {
     "id": "015",
-    "query": "Use Rochester at 2025-03-22 09:00:00 for a small three-site EV rollout using sparse placement. Keep voltages in the 0.96 to 1.04 p.u. band, cap transformer loading at 108 percent, and check EV-bus voltage impacts plus a placement map.",
+    "query": "Use Rochester at 2025-03-22 09:00:00 for a small three-site EV rollout using sparse placement. Keep voltages in the 0.96 to 1.04 p.u. band, cap transformer loading at 108 percent, and check EV-bus voltage impacts plus a placement map. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1253,7 +1253,7 @@
   },
   {
     "id": "017",
-    "query": "For Stowe on March 22, 2025 at 4 PM, run the standard EV-placement case with sparse placement, 0.95 to 1.05 p.u. voltage limits, 1.10 transformer loading cap, and 1.10 cable loading cap active. Aim for four chargers and at least 220 kW served, then check EV-bus voltage impacts, export voltages as JSON, and export the placement as CSV.",
+    "query": "For Stowe on March 22, 2025 at 4 PM, run the standard EV-placement case with sparse placement, 0.95 to 1.05 p.u. voltage limits, 1.10 transformer loading cap, and 1.10 cable loading cap active. Aim for four chargers and at least 220 kW served, then check EV-bus voltage impacts, export voltages as JSON, and export the placement as CSV. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1368,7 +1368,7 @@
   },
   {
     "id": "018",
-    "query": "Plan up to four Glover charger sites at noon on March 20, 2025 while serving at least 250 kW, keeping voltage within 0.95 to 1.05 p.u., and capping transformer loading at 110 percent, with demand balanced evenly across sites. Include selected-site summary, EV-bus voltage check, placement map, and CSV export.",
+    "query": "Plan up to four Glover charger sites at noon on March 20, 2025 while serving at least 250 kW, keeping voltage within 0.95 to 1.05 p.u., and capping transformer loading at 110 percent, with demand balanced evenly across sites. Include selected-site summary, EV-bus voltage check, placement map, and CSV export. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
@@ -1619,7 +1619,7 @@
   },
   {
     "id": "020",
-    "query": "Use Rochester for the March 19, 2025 20:00 EV placement audit with charger demand increased by 10 percent. Load that state, list the eight largest charger candidates, downselect up to four chargers serving at least 275 kW under voltage limits 0.96 to 1.04 p.u. and transformer loading capped at 103 percent using sparse placement, update placement and voltages, summarize the top eight selected placement entries, compare the top five served and unserved demand buses, check EV-bus voltage impacts, map placements, export placement JSON, and export voltage CSV.",
+    "query": "Use Rochester for the March 19, 2025 20:00 EV placement audit with charger demand increased by 10 percent. Load that state, list the eight largest charger candidates, downselect up to four chargers serving at least 275 kW under voltage limits 0.96 to 1.04 p.u. and transformer loading capped at 103 percent using sparse placement, update placement and voltages, summarize the top eight selected placement entries, compare the top five served and unserved demand buses, check EV-bus voltage impacts, map placements, export placement JSON, and export voltage CSV. Include the feeder's solar generation.",
     "workflow": [
       {
         "name": "load_load",
