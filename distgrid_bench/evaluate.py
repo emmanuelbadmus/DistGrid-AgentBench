@@ -520,8 +520,20 @@ class WorkflowComparator:
                     return False, f"Mismatch {k}: {av} != {rv}"
                 continue
             if WorkflowComparator._normalize_arg(av) != WorkflowComparator._normalize_arg(rv):
+                if WorkflowComparator._same_number_list(av, rv):
+                    continue
                 return False, f"Mismatch {k}: {av} != {rv}"
         return True, ""
+
+    @staticmethod
+    def _same_number_list(av: Any, rv: Any) -> bool:
+        """'-15,0,+15' and '-15, 0, 15' are the same numbers in the same order."""
+        if not (isinstance(av, str) and isinstance(rv, str)):
+            return False
+        a, r = ([part.strip() for part in text.split(",")] for text in (av, rv))
+        return len(a) == len(r) and all(WorkflowComparator._is_numeric(x) for x in a + r) and all(
+            math.isclose(float(x), float(y), abs_tol=1e-9) for x, y in zip(a, r)
+        )
 
     @staticmethod
     def _matches_export_nodes_equivalent(
@@ -613,6 +625,23 @@ class WorkflowComparator:
                 if WorkflowComparator._normalize_arg(queued_args.get(key)) != WorkflowComparator._normalize_arg(ref_args.get(key)):
                     return False
         return True
+
+    @staticmethod
+    def _ev_targets_given_to_constraints(agent_wf: List[Dict[str, Any]], ref_step: Dict[str, Any]) -> bool:
+        """build_constraints takes the EV targets itself and only looks for queued ones when they are left out."""
+        if ref_step.get("name") != "set_ev_charger_placement_targets":
+            return False
+        built = [
+            step.get("arguments", {}) or {} for step in agent_wf
+            if step.get("name") == "build_constraints" and step.get("success") is not False
+        ]
+        if not built or built[-1].get("analysis_type") not in {"ev_placement_l1", "ev_placement_l2"}:
+            return False
+        targets = {k: v for k, v in (ref_step.get("arguments", {}) or {}).items() if v is not None}
+        return bool(targets) and all(
+            WorkflowComparator._is_numeric(built[-1].get(k)) and WorkflowComparator._numeric_match(built[-1][k], v, k)
+            for k, v in targets.items()
+        )
 
     @staticmethod
     def _empty_feeder_reason(agent_wf: List[Dict], ref_wf: List[Dict]) -> str:
@@ -755,6 +784,8 @@ class WorkflowComparator:
                         mismatch_reasons.append(msg)
             if not found:
                 if WorkflowComparator._network_loaded_implicitly(agent_wf, ref_step):
+                    found = True
+                elif WorkflowComparator._ev_targets_given_to_constraints(agent_wf, ref_step):
                     found = True
             if not found and ref_step.get("name") == "set_gfi_mode":
                 ref_args = ref_step.get("arguments", {}) or {}
