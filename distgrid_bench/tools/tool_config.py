@@ -15,6 +15,10 @@ EXECUTION_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 SOLVER_TIME_LIMIT_SECONDS = 30
 
+# Path of an optional RAW file. While it does not exist, the built-in IEEE 14-bus data is used.
+COMBINED_TD_DEFAULT_RAW = INPUT_DIR / "transmission" / "IEEE-14_prior_solution.RAW"
+COMBINED_TD_TRANSMISSION_LABEL = "Vermont transmission system (represented by the IEEE 14-bus test system)"
+
 FEEDER_MAP = {
     "south_hero": FEEDERS_DIR / "south_hero" / "node.glm",
     "glover": FEEDERS_DIR / "glover" / "node.glm",

@@ -383,7 +383,7 @@
   },
   {
     "id": "011",
-    "query": "At a residential home with the 50 kW solar array scaled to 30 percent and 75 percent cloud cover, run LFP 100 kWh self-consumption starting at 50 percent SOC, estimate backup duration for a 4 kW critical load from 90 percent SOC to 10 percent including load-shedding options, calculate total annual savings, then generate a full 12-year investment report at 0.5 cycles per day, a 5 percent discount rate and 2 percent electricity escalation.",
+    "query": "At a residential home with the 50 kW solar array scaled to 30 percent and 75 percent cloud cover, run LFP 100 kWh self-consumption starting at 50 percent SOC, estimate backup duration for a 4 kW critical load from 90 percent SOC to 10 percent including load-shedding options, calculate total annual savings, then generate a full 12-year investment report with electricity-price sensitivity and degradation at 0.5 cycles per day, a 5 percent discount rate and 2 percent electricity escalation.",
     "workflow": [
       {
         "name": "load_battery_specs",
@@ -685,7 +685,7 @@
   },
   {
     "id": "015",
-    "query": "Set up a hybrid TOU case for a large site: 300 kWh / 150 kW LFP, triple office load, quadruple the 50 kW solar array, use the summer TOU tariff with demand charge 22.0 and energy rates scaled by 1.15, analyze self-consumption including export analysis with a 90 percent target, calculate the electricity bill with demand breakdown, start at 40 percent SOC, charge during hours 0-5 and 10-12, discharge during hours 16-21, run the simulation in verbose mode, calculate total annual savings with annual projection, then generate a full 12-year investment report at 1.5 cycles per day, a 7 percent discount rate and 2 percent electricity escalation.",
+    "query": "Set up a hybrid TOU case for a large site: 300 kWh / 150 kW LFP, triple office load, quadruple the 50 kW solar array, use the summer TOU tariff with demand charge 22.0 and energy rates scaled by 1.15, analyze self-consumption including export analysis with a 90 percent target, calculate the electricity bill with demand breakdown, start at 40 percent SOC, charge during hours 0-5 and 10-12, discharge during hours 16-21, run the simulation in verbose mode, calculate total annual savings with annual projection, then generate a full 12-year investment report with electricity-price sensitivity and degradation at 1.5 cycles per day, a 7 percent discount rate and 2 percent electricity escalation.",
     "workflow": [
       {
         "name": "load_battery_specs",
@@ -963,7 +963,7 @@
   },
   {
     "id": "018",
-    "query": "Check a cloudy residential setup where the 50 kW solar profile is scaled to 20 percent under 90 percent cloud cover, and the LFP battery is 40 kWh / 5 kW. Use the summer TOU tariff with demand charge 8.0, get the net-load profile statistics with hourly breakdown, analyze self-consumption including export analysis targeting 85 percent, estimate BESS sizing for a 5 kW critical load over 8 hours, configure and run a self-consumption simulation in verbose mode, estimate backup duration for that same 5 kW load from full charge including load-shedding options, calculate total annual savings with annual projection, then generate a full 12-year investment report at 0.5 cycles per day, a 5 percent discount rate and 2 percent electricity escalation.",
+    "query": "Check a cloudy residential setup where the 50 kW solar profile is scaled to 20 percent under 90 percent cloud cover, and the LFP battery is 40 kWh / 5 kW. Use the summer TOU tariff with demand charge 8.0, get the net-load profile statistics with hourly breakdown, analyze self-consumption including export analysis targeting 85 percent, estimate BESS sizing for a 5 kW critical load over 8 hours, configure and run a self-consumption simulation in verbose mode, estimate backup duration for that same 5 kW load from full charge including load-shedding options, calculate total annual savings with annual projection, then generate a full 12-year investment report with electricity-price sensitivity and degradation at 0.5 cycles per day, a 5 percent discount rate and 2 percent electricity escalation.",
     "workflow": [
       {
         "name": "load_load_profile",

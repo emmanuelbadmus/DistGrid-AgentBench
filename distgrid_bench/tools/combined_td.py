@@ -1,12 +1,12 @@
 from __future__ import annotations
 
+import cmath
 import csv
 import json
 import math
-import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, Literal, Optional
+from typing import Any, Dict, Literal, Optional
 
 from distgrid_bench.tools.decorators import agent_tool
 
@@ -23,6 +23,8 @@ class TransmissionBus:
     angle_deg: float = 0.0
     p_load_mw: float = 0.0
     q_load_mvar: float = 0.0
+    g_shunt_mw: float = 0.0
+    b_shunt_mvar: float = 0.0
 
 
 @dataclass
@@ -31,6 +33,19 @@ class TransmissionBranch:
     to_bus: int
     r_pu: float = 0.0
     x_pu: float = 0.0
+    b_pu: float = 0.0
+    tap: float = 1.0
+    shift_deg: float = 0.0
+
+
+@dataclass
+class TransmissionGenerator:
+    bus_id: int
+    p_mw: float
+    voltage_setpoint_pu: float
+    q_min_mvar: float
+    q_max_mvar: float
+    is_slack: bool = False
 
 
 @dataclass
@@ -38,6 +53,7 @@ class TransmissionNetwork:
     source_path: str
     buses: Dict[int, TransmissionBus]
     branches: list[TransmissionBranch] = field(default_factory=list)
+    generators: list[TransmissionGenerator] = field(default_factory=list)
 
     @property
     def total_load_mw(self) -> float:
@@ -52,29 +68,36 @@ class TransmissionNetwork:
 class DistributionBus:
     name: str
     nominal_voltage_v: float
-    voltage_pu: float = 1.0
-    p_load_kw: float = 0.0
-    q_load_kvar: float = 0.0
-    phase: str = "A"
+    phase_voltage_pu: Dict[str, float] = field(default_factory=dict)
 
     @property
-    def voltage_v(self) -> float:
-        return self.voltage_pu * self.nominal_voltage_v
+    def voltage_pu(self) -> float:
+        """Lowest phase voltage."""
+        return min(self.phase_voltage_pu.values())
 
 
 @dataclass
 class DistributionNetwork:
+    """A loaded feeder and the demand it is studied with. The loaded feeder itself is not changed."""
+
     source_path: str
     buses: Dict[str, DistributionBus]
     source_bus: str
+    model: Any
+    demand: Any
+    load_multiplier: float = 1.0
 
     @property
     def total_load_kw(self) -> float:
-        return sum(bus.p_load_kw for bus in self.buses.values())
+        return float(self.demand.p_w.sum()) * self.load_multiplier / 1000.0
 
     @property
     def total_load_kvar(self) -> float:
-        return sum(bus.q_load_kvar for bus in self.buses.values())
+        return float(self.demand.q_var.sum()) * self.load_multiplier / 1000.0
+
+    @property
+    def net_p_w(self) -> Any:
+        return self.demand.p_w * self.load_multiplier - self.demand.solar_w
 
 
 @dataclass
@@ -102,6 +125,8 @@ class CombinedTDResult:
     transmission_voltage_pu: Dict[int, float]
     distribution_voltage_pu: Dict[str, float]
     weak_locations: list[dict] = field(default_factory=list)
+    generators_at_reactive_limit: list[int] = field(default_factory=list)
+    infeasibility: Optional[dict] = None
 
 
 @dataclass
@@ -115,11 +140,9 @@ class CombinedTDNetwork:
             "transmission_vmax_pu": 1.05,
             "distribution_vmin_pu": 0.95,
             "distribution_vmax_pu": 1.05,
-            "enforcement": "reporting_only",
         }
     )
     original_transmission_loads: Dict[int, tuple[float, float]] = field(default_factory=dict)
-    original_distribution_loads: Dict[str, tuple[float, float]] = field(default_factory=dict)
     solved: bool = False
     result: Optional[CombinedTDResult] = None
 
@@ -129,16 +152,9 @@ class CombinedTDNetwork:
                 bus_id: (bus.p_load_mw, bus.q_load_mvar)
                 for bus_id, bus in self.transmission.buses.items()
             }
-        if not self.original_distribution_loads:
-            self.original_distribution_loads = {
-                name: (bus.p_load_kw, bus.q_load_kvar)
-                for name, bus in self.distribution.buses.items()
-            }
 
 
-def _resolve_path(path_value: str | Path | None, default: Path) -> Path:
-    if not path_value:
-        return default
+def _resolve_path(path_value: str | Path) -> Path:
     path = Path(str(path_value).replace("//", "/")).expanduser()
     if not path.is_absolute():
         path = config.BASE_DIR / path
@@ -158,7 +174,8 @@ def _parse_float(value: object, default: float = 0.0) -> float:
         return default
 
 
-def _embedded_ieee14(path: Path) -> TransmissionNetwork:
+def _embedded_ieee14() -> TransmissionNetwork:
+    """The IEEE 14-bus test system on 100 MVA, with its published power-flow solution."""
     loads = {
         2: (21.7, 12.7),
         3: (94.2, 19.0),
@@ -172,21 +189,21 @@ def _embedded_ieee14(path: Path) -> TransmissionNetwork:
         13: (13.5, 5.8),
         14: (14.9, 5.0),
     }
-    voltages = {
-        1: 1.060,
-        2: 1.045,
-        3: 1.010,
-        4: 1.019,
-        5: 1.020,
-        6: 1.070,
-        7: 1.062,
-        8: 1.090,
-        9: 1.056,
-        10: 1.051,
-        11: 1.057,
-        12: 1.055,
-        13: 1.050,
-        14: 1.036,
+    solution = {
+        1: (1.060, 0.00),
+        2: (1.045, -4.98),
+        3: (1.010, -12.72),
+        4: (1.019, -10.33),
+        5: (1.020, -8.78),
+        6: (1.070, -14.22),
+        7: (1.062, -13.37),
+        8: (1.090, -13.36),
+        9: (1.056, -14.94),
+        10: (1.051, -15.10),
+        11: (1.057, -14.79),
+        12: (1.055, -15.07),
+        13: (1.050, -15.16),
+        14: (1.036, -16.04),
     }
     buses = {
         bus_id: TransmissionBus(
@@ -194,22 +211,24 @@ def _embedded_ieee14(path: Path) -> TransmissionNetwork:
             name=f"IEEE14_BUS_{bus_id}",
             base_kv=69.0,
             voltage_pu=voltage,
+            angle_deg=angle,
             p_load_mw=loads.get(bus_id, (0.0, 0.0))[0],
             q_load_mvar=loads.get(bus_id, (0.0, 0.0))[1],
+            b_shunt_mvar=19.0 if bus_id == 9 else 0.0,
         )
-        for bus_id, voltage in voltages.items()
+        for bus_id, (voltage, angle) in solution.items()
     }
     branches = [
-        TransmissionBranch(1, 2, 0.01938, 0.05917),
-        TransmissionBranch(1, 5, 0.05403, 0.22304),
-        TransmissionBranch(2, 3, 0.04699, 0.19797),
-        TransmissionBranch(2, 4, 0.05811, 0.17632),
-        TransmissionBranch(2, 5, 0.05695, 0.17388),
-        TransmissionBranch(3, 4, 0.06701, 0.17103),
+        TransmissionBranch(1, 2, 0.01938, 0.05917, 0.0528),
+        TransmissionBranch(1, 5, 0.05403, 0.22304, 0.0492),
+        TransmissionBranch(2, 3, 0.04699, 0.19797, 0.0438),
+        TransmissionBranch(2, 4, 0.05811, 0.17632, 0.0340),
+        TransmissionBranch(2, 5, 0.05695, 0.17388, 0.0346),
+        TransmissionBranch(3, 4, 0.06701, 0.17103, 0.0128),
         TransmissionBranch(4, 5, 0.01335, 0.04211),
-        TransmissionBranch(4, 7, 0.0, 0.20912),
-        TransmissionBranch(4, 9, 0.0, 0.55618),
-        TransmissionBranch(5, 6, 0.0, 0.25202),
+        TransmissionBranch(4, 7, 0.0, 0.20912, tap=0.978),
+        TransmissionBranch(4, 9, 0.0, 0.55618, tap=0.969),
+        TransmissionBranch(5, 6, 0.0, 0.25202, tap=0.932),
         TransmissionBranch(6, 11, 0.09498, 0.19890),
         TransmissionBranch(6, 12, 0.12291, 0.25581),
         TransmissionBranch(6, 13, 0.06615, 0.13027),
@@ -221,7 +240,14 @@ def _embedded_ieee14(path: Path) -> TransmissionNetwork:
         TransmissionBranch(12, 13, 0.22092, 0.19988),
         TransmissionBranch(13, 14, 0.17093, 0.34802),
     ]
-    return TransmissionNetwork(source_path=str(path), buses=buses, branches=branches)
+    generators = [
+        TransmissionGenerator(1, 232.4, 1.060, -math.inf, math.inf, is_slack=True),
+        TransmissionGenerator(2, 40.0, 1.045, -40.0, 50.0),
+        TransmissionGenerator(3, 0.0, 1.010, 0.0, 40.0),
+        TransmissionGenerator(6, 0.0, 1.070, -6.0, 24.0),
+        TransmissionGenerator(8, 0.0, 1.090, -6.0, 24.0),
+    ]
+    return TransmissionNetwork("built-in IEEE 14-bus data", buses, branches, generators)
 
 
 def _parse_custom_raw(path: Path, text: str) -> Optional[TransmissionNetwork]:
@@ -282,28 +308,42 @@ def _parse_custom_raw(path: Path, text: str) -> Optional[TransmissionNetwork]:
 
 
 def _parse_psse_raw(path: Path, text: str) -> Optional[TransmissionNetwork]:
+    """Read the bus, load, fixed shunt, generator, branch and two-winding transformer sections."""
     buses: Dict[int, TransmissionBus] = {}
     branches: list[TransmissionBranch] = []
-    section = "bus"
+    generators: list[TransmissionGenerator] = []
+    slack_buses: set[int] = set()
+    section = "BUS"
+    transformer: list[list[str]] = []
 
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        if not line or line.startswith("@") or line.startswith("0 /"):
-            upper = line.upper()
-            if "END OF BUS DATA" in upper:
-                section = "load"
-            elif "END OF LOAD DATA" in upper:
-                section = "branch"
-            elif "END OF BRANCH DATA" in upper:
-                section = "done"
+        upper = line.upper()
+        if "END OF " in upper:
+            section = upper.split("BEGIN ")[1].split(" DATA")[0].strip() if "BEGIN " in upper else ""
             continue
-        if section == "done":
-            break
+        if not line or line.startswith("@"):
+            continue
         parts = _split_csv_line(line)
-        if not parts or not parts[0].lstrip("-").isdigit():
+        if section == "TRANSFORMER":
+            transformer.append(parts)
+            if int(transformer[0][2]) != 0:
+                raise ValueError("Three-winding transformers in RAW files are not supported.")
+            if len(transformer) == 4:
+                head, impedance, winding, other = transformer
+                if head[4:6] != ["1", "1"]:
+                    raise ValueError("RAW transformers must give turns ratios and impedances in system p.u. (CW=CZ=1).")
+                if int(head[11]):
+                    ratio = _parse_float(winding[0], 1.0) / _parse_float(other[0], 1.0)
+                    branches.append(TransmissionBranch(
+                        int(head[0]), int(head[1]), _parse_float(impedance[0]), _parse_float(impedance[1]),
+                        tap=ratio, shift_deg=_parse_float(winding[2])))
+                transformer = []
             continue
-        if section == "bus" and len(parts) >= 9:
-            bus_id = int(parts[0])
+        if not parts[0].lstrip("-").isdigit():
+            continue
+        bus_id = int(parts[0])
+        if section == "BUS" and len(parts) >= 9:
             buses[bus_id] = TransmissionBus(
                 bus_id=bus_id,
                 name=parts[1] or f"BUS_{bus_id}",
@@ -311,30 +351,45 @@ def _parse_psse_raw(path: Path, text: str) -> Optional[TransmissionNetwork]:
                 voltage_pu=_parse_float(parts[7], 1.0),
                 angle_deg=_parse_float(parts[8]),
             )
-        elif section == "load" and len(parts) >= 7:
-            bus_id = int(parts[0])
-            if bus_id in buses:
-                buses[bus_id].p_load_mw += _parse_float(parts[5])
-                buses[bus_id].q_load_mvar += _parse_float(parts[6])
-        elif section == "branch" and len(parts) >= 5:
-            branches.append(
-                TransmissionBranch(
-                    from_bus=int(parts[0]),
-                    to_bus=int(parts[1]),
-                    r_pu=_parse_float(parts[3]),
-                    x_pu=_parse_float(parts[4]),
-                )
-            )
+            if parts[3] == "3":
+                slack_buses.add(bus_id)
+        elif bus_id not in buses:
+            continue
+        elif section == "LOAD" and len(parts) >= 7 and int(parts[2]):
+            buses[bus_id].p_load_mw += _parse_float(parts[5])
+            buses[bus_id].q_load_mvar += _parse_float(parts[6])
+        elif section == "FIXED SHUNT" and len(parts) >= 5 and int(parts[2]):
+            buses[bus_id].g_shunt_mw += _parse_float(parts[3])
+            buses[bus_id].b_shunt_mvar += _parse_float(parts[4])
+        elif section == "GENERATOR" and len(parts) >= 15 and int(parts[14]):
+            if any(g.bus_id == bus_id for g in generators):
+                raise ValueError(f"RAW bus {bus_id} has more than one generator, which is not supported.")
+            generators.append(TransmissionGenerator(
+                bus_id=bus_id,
+                p_mw=_parse_float(parts[2]),
+                voltage_setpoint_pu=_parse_float(parts[6], 1.0),
+                q_min_mvar=_parse_float(parts[5]),
+                q_max_mvar=_parse_float(parts[4]),
+                is_slack=bus_id in slack_buses,
+            ))
+        elif section == "BRANCH" and len(parts) >= 14 and int(parts[13]):
+            branches.append(TransmissionBranch(
+                from_bus=bus_id,
+                to_bus=abs(int(parts[1])),
+                r_pu=_parse_float(parts[3]),
+                x_pu=_parse_float(parts[4]),
+                b_pu=_parse_float(parts[5]),
+            ))
 
     if not buses:
         return None
-    return TransmissionNetwork(source_path=str(path), buses=buses, branches=branches)
+    return TransmissionNetwork(str(path), buses, branches, generators)
 
 
 def parse_transmission_raw(path: Path) -> TransmissionNetwork:
     if not path.exists():
-        if path.name == "IEEE-14_prior_solution.RAW":
-            return _embedded_ieee14(path)
+        if path == config.COMBINED_TD_DEFAULT_RAW:
+            return _embedded_ieee14()
         raise FileNotFoundError(f"RAW file not found: {path}")
 
     text = path.read_text(encoding="utf-8", errors="ignore")
@@ -344,142 +399,17 @@ def parse_transmission_raw(path: Path) -> TransmissionNetwork:
     return parsed
 
 
-def _embedded_four_bus(path: Path) -> DistributionNetwork:
-    buses = {
-        "sourcebus": DistributionBus("sourcebus", 2400.0, 1.0, 0.0, 0.0, "ABC"),
-        "loadbus_1": DistributionBus("loadbus_1", 2400.0, 0.992, 180.0, 60.0, "A"),
-        "loadbus_2": DistributionBus("loadbus_2", 2400.0, 0.986, 140.0, 45.0, "B"),
-        "loadbus_3": DistributionBus("loadbus_3", 2400.0, 0.979, 110.0, 30.0, "C"),
-    }
-    return DistributionNetwork(source_path=str(path), buses=buses, source_bus="sourcebus")
-
-
-def _parse_complex_power_kw(value: str) -> tuple[float, float]:
-    text = str(value).strip().strip(";").replace(" ", "")
-    if not text:
-        return 0.0, 0.0
-    text = text.replace("j", "J")
-    try:
-        value_c = complex(text)
-        return value_c.real / 1000.0, value_c.imag / 1000.0
-    except ValueError:
-        return _parse_float(text) / 1000.0, 0.0
-
-
-def parse_distribution_glm(path: Path) -> DistributionNetwork:
-    if not path.exists():
-        if path.name == "node.glm":
-            return _embedded_four_bus(path)
-        raise FileNotFoundError(f"GLM file not found: {path}")
-
-    text = path.read_text(encoding="utf-8", errors="ignore")
-    object_blocks = re.findall(r"object\s+(\w+)\s*\{(.*?)\}", text, flags=re.IGNORECASE | re.DOTALL)
+def distribution_from_dx_model(model: Any, source_path: str, demand: Any) -> DistributionNetwork:
     buses: Dict[str, DistributionBus] = {}
-    load_accumulator: Dict[str, tuple[float, float]] = {}
-    source_bus: Optional[str] = None
-
-    for object_type, body in object_blocks:
-        fields = dict(
-            (match.group(1), match.group(2).strip().strip("'\""))
-            for match in re.finditer(r"(\w+)\s+([^;\n]+);", body)
-        )
-        name = fields.get("name")
-        if not name:
+    for bus in model.buses:
+        name = str(bus.NodeName or "").strip()
+        if not name or name.lower() == "gnd" or bus.IsVirtual:
             continue
-        nominal_voltage = _parse_float(fields.get("nominal_voltage"), 2400.0)
-        bustype = fields.get("bustype", "").upper()
-        if object_type.lower() in {"node", "meter", "triplex_node", "triplex_meter"}:
-            if name not in buses:
-                buses[name] = DistributionBus(
-                    name=name,
-                    nominal_voltage_v=nominal_voltage,
-                    voltage_pu=1.0,
-                    phase=fields.get("phases", "A"),
-                )
-            if "SWING" in bustype or source_bus is None:
-                source_bus = name
-        if object_type.lower() in {"load", "triplex_load"}:
-            load_bus = name
-            p_kw = q_kvar = 0.0
-            for key, value in fields.items():
-                if key.startswith("constant_power"):
-                    p_part, q_part = _parse_complex_power_kw(value)
-                    p_kw += p_part
-                    q_kvar += q_part
-            if load_bus not in buses:
-                buses[load_bus] = DistributionBus(
-                    name=load_bus,
-                    nominal_voltage_v=nominal_voltage,
-                    voltage_pu=1.0,
-                    phase=fields.get("phases", "A"),
-                )
-            old_p, old_q = load_accumulator.get(load_bus, (0.0, 0.0))
-            load_accumulator[load_bus] = (old_p + p_kw, old_q + q_kvar)
-
-    for bus_name, (p_load, q_load) in load_accumulator.items():
-        buses[bus_name].p_load_kw = p_load
-        buses[bus_name].q_load_kvar = q_load
-
-    if not buses:
-        raise ValueError(f"Could not parse distribution GLM buses from: {path}")
-    source = source_bus or next(iter(buses))
-    return DistributionNetwork(source_path=str(path), buses=buses, source_bus=source)
-
-
-def distribution_from_dx_model(
-    model: object,
-    source_path: str,
-    source_bus: Optional[str] = None,
-) -> DistributionNetwork:
-    buses: Dict[str, DistributionBus] = {}
-
-    for bus in getattr(model, "buses", []):
-        name = str(getattr(bus, "NodeName", "") or "").strip()
-        if not name or name.lower() == "gnd":
-            continue
-
-        nominal_voltage = float(getattr(bus, "V_Nominal", 1.0) or 1.0)
-        vr = float(getattr(bus, "Vr", nominal_voltage) or 0.0)
-        vi = float(getattr(bus, "Vi", 0.0) or 0.0)
-        voltage_pu = ((vr**2 + vi**2) ** 0.5) / nominal_voltage if nominal_voltage else 1.0
-        phase = str(getattr(bus, "NodePhase", "") or "")
-
-        if name not in buses:
-            buses[name] = DistributionBus(
-                name=name,
-                nominal_voltage_v=nominal_voltage,
-                voltage_pu=voltage_pu,
-                phase=phase,
-            )
-        else:
-            existing = buses[name]
-            existing.voltage_pu = min(existing.voltage_pu, voltage_pu)
-            if phase and phase not in existing.phase:
-                existing.phase = f"{existing.phase}{phase}"
-
-    for load in getattr(model, "loads", []):
-        load_bus = getattr(load, "from_bus", None)
-        name = str(getattr(load_bus, "NodeName", "") or "").strip()
-        if not name:
-            continue
-        if name not in buses:
-            nominal_voltage = float(getattr(load_bus, "V_Nominal", 1.0) or 1.0)
-            buses[name] = DistributionBus(name=name, nominal_voltage_v=nominal_voltage)
-        buses[name].p_load_kw += float(getattr(load, "P", 0.0) or 0.0) / 1000.0
-        buses[name].q_load_kvar += float(getattr(load, "Q", 0.0) or 0.0) / 1000.0
-
-    if not buses:
-        raise ValueError("Active distribution model has no usable buses.")
-
-    inferred_source = source_bus
-    if not inferred_source:
-        slack = getattr(model, "slack", []) or []
-        if slack:
-            inferred_source = str(getattr(getattr(slack[0], "bus", None), "NodeName", "") or "").strip()
-    if not inferred_source or inferred_source not in buses:
-        inferred_source = next(iter(buses))
-
-    return DistributionNetwork(source_path=source_path, buses=buses, source_bus=inferred_source)
+        entry = buses.setdefault(name, DistributionBus(name, float(bus.V_Nominal)))
+        entry.phase_voltage_pu[str(bus.NodePhase)] = math.hypot(bus.Vr, bus.Vi) / bus.V_Nominal
+    if not buses or not model.slack:
+        raise ValueError("Active distribution model has no usable buses or no source.")
+    return DistributionNetwork(source_path, buses, model.slack[0].bus.NodeName, model, demand)
 
 
 def _violation_severity(voltage_pu: float, vmin: float, vmax: float) -> float:
@@ -490,10 +420,16 @@ def _violation_severity(voltage_pu: float, vmin: float, vmax: float) -> float:
     return 0.0
 
 
-def _as_serializable_result(result: CombinedTDResult) -> dict:
-    data = asdict(result)
-    data["coupling_port"] = asdict(result.coupling_port)
-    return data
+def _worst_phase(bus: DistributionBus, vmin: float, vmax: float) -> tuple[float, float]:
+    """Voltage and limit violation of the phase that violates the limits most, else of the lowest phase."""
+    voltage = max(
+        bus.phase_voltage_pu.values(),
+        key=lambda v: (_violation_severity(v, vmin, vmax), -v),
+    )
+    return voltage, _violation_severity(voltage, vmin, vmax)
+
+
+UNSOLVED = "not solved for the current loads; voltages and exchange below are earlier or starting values"
 
 
 class CombinedTDTools:
@@ -505,6 +441,11 @@ class CombinedTDTools:
         model = self.registry.get("combined_td:active")
         return model if isinstance(model, CombinedTDNetwork) else None
 
+    def _clear_solution(self, combined: CombinedTDNetwork) -> None:
+        combined.solved = False
+        combined.result = None
+        self.registry.set("combined_td:result", None)
+
     @agent_tool
     def load_transmission_network(self, path_raw: str = "") -> str:
         """
@@ -512,14 +453,14 @@ class CombinedTDTools:
 
         Args:
             path_raw: Optional RAW file path. Use "" unless the user provides
-                a specific RAW path. The default loads the local IEEE-14
-                benchmark fixture as the Vermont transmission surrogate.
+                a specific RAW path. The default is the IEEE 14-bus test system,
+                which stands in for the Vermont transmission system.
 
         Returns:
             str: Status showing the number of buses, branches, and total load.
         """
         try:
-            path = _resolve_path(path_raw, config.COMBINED_TD_DEFAULT_RAW)
+            path = _resolve_path(path_raw) if path_raw else config.COMBINED_TD_DEFAULT_RAW
             prompt = str(self.registry.get("last_user_prompt") or "").lower()
             model_invented_path = (
                 bool(path_raw)
@@ -532,7 +473,7 @@ class CombinedTDTools:
             network = parse_transmission_raw(path)
             self.registry.set("transmission:active", network)
             return (
-                f"{config.COMBINED_TD_TRANSMISSION_LABEL} loaded from '{path}'. "
+                f"{config.COMBINED_TD_TRANSMISSION_LABEL} loaded from '{network.source_path}'. "
                 f"Buses: {len(network.buses)} | Branches: {len(network.branches)} | "
                 f"Total load: {network.total_load_mw:.3f} MW / {network.total_load_mvar:.3f} MVAr."
             )
@@ -660,39 +601,47 @@ class CombinedTDTools:
         """
         Prepare a distribution network for combined T&D coupling.
 
-        For named feeders, this converts the already-loaded DxNetworkModel from
-        network:active into the combined T&D distribution representation. Load the
-        feeder first with NetworkLoader.load_distribution_network. If an explicit GLM path is
-        provided, this parses that GLM directly.
+        Uses the feeder model in network:active. Load the feeder first with
+        NetworkLoader.load_distribution_network. The feeder is studied with the demand
+        loaded with it, or with its peak hour when no demand was loaded.
 
         Args:
             feeder: Distribution source. Use 'active' for the current network:active
                 model, or one of the configured feeder names.
-            path_glm: Optional explicit GLM file path. If provided, it is parsed
-                directly and feeder is ignored.
+            path_glm: Optional explicit GLM file path. If provided, the file becomes
+                the active feeder and `feeder` is ignored.
 
         Returns:
             str: Status showing the number of distribution buses, source bus,
             and total distribution load.
         """
         try:
+            from .network.feeder_study import feeder_demand
+            from .network.network_loader import NetworkLoader
+        except ImportError:
+            return "Error: The network package (tools/network), which this tool needs, is not installed."
+        try:
             if path_glm:
-                path = _resolve_path(path_glm, config.COMBINED_TD_DEFAULT_GLM)
-                network = parse_distribution_glm(path)
-                source_label = str(path)
-            else:
-                active_model = self.registry.get("network:active")
-                if active_model is None:
-                    return "Error: Required distribution state is missing."
+                message = NetworkLoader(self.registry).load_network_file(_resolve_path(path_glm), "custom")
+                if message.startswith("Error"):
+                    return message
+                feeder = "active"
+            active_model = self.registry.get("network:active")
+            if active_model is None:
+                return "Error: Required distribution state is missing."
+            loaded = self.registry.get("network:feeder")
+            if feeder != "active" and loaded and feeder != loaded:
+                return f"Error: The active feeder is '{loaded}', not '{feeder}'. Load '{feeder}' first."
 
-                source_label = f"network:active/{feeder}"
-                network = distribution_from_dx_model(active_model, source_label)
-
+            demand = feeder_demand(active_model, loaded or feeder, self.registry)
+            network = distribution_from_dx_model(active_model, str(_resolve_path(path_glm)) if path_glm else f"network:active/{feeder}", demand)
             self.registry.set("distribution:active", network)
+            solar = f" Solar output: {demand.solar_w.sum() / 1000.0:.3f} kW." if demand.solar_w.any() else ""
             return (
-                f"Distribution network loaded from '{source_label}'. "
+                f"Distribution network loaded from '{network.source_path}'. "
                 f"Buses: {len(network.buses)} | Source bus: {network.source_bus} | "
-                f"Total load: {network.total_load_kw:.3f} kW / {network.total_load_kvar:.3f} kVAr."
+                f"Total load: {network.total_load_kw:.3f} kW / {network.total_load_kvar:.3f} kVAr "
+                f"({demand.source}).{solar}"
             )
         except Exception as exc:
             return f"Error: {exc}"
@@ -729,20 +678,19 @@ class CombinedTDTools:
             if transmission_poi_bus not in transmission.buses:
                 sample = sorted(str(b) for b in transmission.buses)[:5]
                 return f"Error: Transmission POI bus {transmission_poi_bus} not found. {len(transmission.buses)} buses available, e.g. {', '.join(sample)}."
-            if distribution_source_bus:
-                if distribution_source_bus not in distribution.buses:
-                    sample = sorted(distribution.buses)[:5]
-                    return f"Error: Distribution source bus '{distribution_source_bus}' not found. {len(distribution.buses)} buses available, e.g. {', '.join(sample)}."
-                distribution.source_bus = distribution_source_bus
+            if distribution_source_bus and distribution_source_bus != distribution.source_bus:
+                return (
+                    f"Error: The feeder can only be coupled at its substation bus '{distribution.source_bus}', "
+                    f"not at '{distribution_source_bus}'."
+                )
 
             poi_voltage = transmission.buses[transmission_poi_bus].voltage_pu
-            distribution.buses[distribution.source_bus].voltage_pu = poi_voltage
             port = CouplingPort(
                 transmission_bus_id=transmission_poi_bus,
                 distribution_source_bus=distribution.source_bus,
                 transmission_voltage_pu=poi_voltage,
                 distribution_voltage_pu=poi_voltage,
-                p_exchange_mw=distribution.total_load_kw / 1000.0,
+                p_exchange_mw=float(distribution.net_p_w.sum()) / 1e6,
                 q_exchange_mvar=distribution.total_load_kvar / 1000.0,
             )
             combined = CombinedTDNetwork(transmission, distribution, port)
@@ -765,14 +713,15 @@ class CombinedTDTools:
         max_iter: int = 1000,
     ) -> str:
         """
-        Run the coupled benchmark T&D power-flow approximation.
+        Run the coupled T&D power flow.
 
-        The current implementation is a reduced deterministic coupled solver,
-        not the old full IPOPT model. The requested solver settings are recorded
-        for traceability. Failed runs do not update solved state or voltages.
+        Solves the transmission power flow and the three-phase feeder as one set of
+        equations: the feeder source follows the POI voltage, and the feeder's power is a
+        load at the POI. Generators hold their voltage until a reactive limit binds.
+        A failed run leaves the model unsolved.
 
         Args:
-            solver: Requested solver name, usually 'ipopt'.
+            solver: Solver name, usually 'ipopt'.
             tolerance: Positive convergence tolerance.
             max_iter: Positive maximum iteration count.
 
@@ -784,76 +733,67 @@ class CombinedTDTools:
             return "Error: Required combined T&D state is missing."
         if tolerance <= 0 or max_iter <= 0:
             return "Error: tolerance and max_iter must both be positive. Combined T&D state was not updated."
-        tolerance = max(tolerance, 1e-10)
 
+        self._clear_solution(combined)
         try:
-            t_load = combined.transmission.total_load_mw
-            d_load_mw = combined.distribution.total_load_kw / 1000.0
-            d_load_mvar = combined.distribution.total_load_kvar / 1000.0
-            poi_bus = combined.transmission.buses[combined.coupling_port.transmission_bus_id]
-            poi_base = poi_bus.voltage_pu
-            poi_drop = min(0.12, 0.0015 * d_load_mw + 0.00008 * t_load)
-            poi_voltage = max(0.80, poi_base - poi_drop)
-
-            for bus in combined.transmission.buses.values():
-                local_load = bus.p_load_mw + (d_load_mw if bus.bus_id == poi_bus.bus_id else 0.0)
-                voltage_drop = min(0.10, 0.00035 * local_load)
-                bus.voltage_pu = max(0.80, bus.voltage_pu - voltage_drop)
-
-            combined.transmission.buses[poi_bus.bus_id].voltage_pu = poi_voltage
-            combined.coupling_port.transmission_voltage_pu = poi_voltage
-            combined.coupling_port.distribution_voltage_pu = poi_voltage
-            combined.coupling_port.p_exchange_mw = d_load_mw
-            combined.coupling_port.q_exchange_mvar = d_load_mvar
-
-            ordered_distribution = list(combined.distribution.buses.values())
-            cumulative_kw = 0.0
-            for idx, bus in enumerate(ordered_distribution):
-                cumulative_kw += bus.p_load_kw
-                if bus.name == combined.distribution.source_bus:
-                    bus.voltage_pu = poi_voltage
-                    continue
-                distance_drop = 0.0035 * idx
-                loading_drop = min(0.08, 0.000035 * cumulative_kw)
-                bus.voltage_pu = max(0.75, poi_voltage - distance_drop - loading_drop)
-
-            weak_locations = self._rank_weak_locations(combined)
-            result = CombinedTDResult(
-                solved=True,
-                solver_requested=solver,
-                method="reduced_coupled_powerflow",
-                tolerance=tolerance,
-                max_iter=max_iter,
-                analysis_basis="powerflow_voltage_update",
-                message=(
-                    "Reduced coupled power flow completed. Solver request was recorded; "
-                    "no external optimizer was invoked in this local benchmark path."
-                ),
-                total_transmission_load_mw=t_load,
-                total_distribution_load_mw=d_load_mw,
-                coupling_port=combined.coupling_port,
-                transmission_voltage_pu={
-                    bus_id: bus.voltage_pu for bus_id, bus in combined.transmission.buses.items()
-                },
-                distribution_voltage_pu={
-                    name: bus.voltage_pu for name, bus in combined.distribution.buses.items()
-                },
-                weak_locations=weak_locations,
-            )
-            combined.solved = True
-            combined.result = result
-            self.registry.set("combined_td:result", result)
-            return (
-                "Combined T&D power flow completed with method='reduced_coupled_powerflow'. "
-                f"Analysis basis: {result.analysis_basis}. "
-                f"POI voltage: {combined.coupling_port.transmission_voltage_pu:.4f} p.u. | "
-                f"P/Q exchange: {d_load_mw:.4f} MW / {d_load_mvar:.4f} MVAr."
-            )
+            transmission, distribution, port = combined.transmission, combined.distribution, combined.coupling_port
+            solution = self._coupled_model(combined).power_flow(solver, tolerance, max_iter)
         except Exception as exc:
-            combined.solved = False
-            combined.result = None
-            self.registry.set("combined_td:result", None)
             return f"Error: Combined T&D solve failed and state was not updated: {exc}"
+
+        for bus_id, voltage in solution.transmission_voltage.items():
+            transmission.buses[bus_id].voltage_pu = abs(voltage)
+            transmission.buses[bus_id].angle_deg = math.degrees(cmath.phase(voltage))
+        for bus in distribution.model.buses:
+            if not bus.IsVirtual:
+                distribution.buses[bus.NodeName].phase_voltage_pu[str(bus.NodePhase)] = float(
+                    solution.feeder_voltage_pu[bus.int_bus_id])
+        port.transmission_voltage_pu = transmission.buses[port.transmission_bus_id].voltage_pu
+        port.distribution_voltage_pu = distribution.buses[port.distribution_source_bus].voltage_pu
+        port.p_exchange_mw = solution.exchange_mva.real
+        port.q_exchange_mvar = solution.exchange_mva.imag
+        result = CombinedTDResult(
+            solved=True,
+            solver_requested=solver,
+            method="coupled_ac_powerflow",
+            tolerance=tolerance,
+            max_iter=max_iter,
+            analysis_basis="coupled_ac_powerflow",
+            message="The transmission and three-phase feeder equations were solved together.",
+            total_transmission_load_mw=transmission.total_load_mw,
+            total_distribution_load_mw=distribution.total_load_kw / 1000.0,
+            coupling_port=port,
+            transmission_voltage_pu={i: bus.voltage_pu for i, bus in transmission.buses.items()},
+            distribution_voltage_pu={name: bus.voltage_pu for name, bus in distribution.buses.items()},
+            weak_locations=self._rank_weak_locations(combined),
+            generators_at_reactive_limit=solution.generators_at_limit,
+        )
+        combined.solved = True
+        combined.result = result
+        self.registry.set("combined_td:result", result)
+        limited = (
+            f" Generators at a reactive limit: buses {', '.join(map(str, result.generators_at_reactive_limit))}."
+            if result.generators_at_reactive_limit else ""
+        )
+        return (
+            f"Combined T&D power flow completed with method='{result.method}' using '{solver}'. "
+            f"POI voltage: {port.transmission_voltage_pu:.4f} p.u. | "
+            f"P/Q exchange: {port.p_exchange_mw:.4f} MW / {port.q_exchange_mvar:.4f} MVAr."
+            f"{limited}"
+        )
+
+    def _coupled_model(self, combined: CombinedTDNetwork, norm: Optional[str] = None):
+        from .network.coupled_power_flow import CoupledModel
+
+        distribution = combined.distribution
+        return CoupledModel(
+            combined.transmission,
+            combined.coupling_port.transmission_bus_id,
+            distribution.model,
+            distribution.net_p_w,
+            distribution.demand.q_var * distribution.load_multiplier,
+            norm,
+        )
 
     @agent_tool
     def scale_combined_td_loads(
@@ -882,13 +822,9 @@ class CombinedTDTools:
                 combined.transmission.buses[bus_id].p_load_mw = p_load * multiplier
                 combined.transmission.buses[bus_id].q_load_mvar = q_load * multiplier
         if system in {"distribution", "both"}:
-            for name, (p_load, q_load) in combined.original_distribution_loads.items():
-                combined.distribution.buses[name].p_load_kw = p_load * multiplier
-                combined.distribution.buses[name].q_load_kvar = q_load * multiplier
+            combined.distribution.load_multiplier = multiplier
 
-        combined.solved = False
-        combined.result = None
-        self.registry.set("combined_td:result", None)
+        self._clear_solution(combined)
         return (
             f"Scaled {system} loads by {multiplier:.3f}. "
             f"Transmission load: {combined.transmission.total_load_mw:.3f} MW | "
@@ -911,13 +847,9 @@ class CombinedTDTools:
         for bus_id, (p_load, q_load) in combined.original_transmission_loads.items():
             combined.transmission.buses[bus_id].p_load_mw = p_load
             combined.transmission.buses[bus_id].q_load_mvar = q_load
-        for name, (p_load, q_load) in combined.original_distribution_loads.items():
-            combined.distribution.buses[name].p_load_kw = p_load
-            combined.distribution.buses[name].q_load_kvar = q_load
+        combined.distribution.load_multiplier = 1.0
 
-        combined.solved = False
-        combined.result = None
-        self.registry.set("combined_td:result", None)
+        self._clear_solution(combined)
         return (
             "Combined T&D loads reset to baseline. "
             f"Transmission load: {combined.transmission.total_load_mw:.3f} MW | "
@@ -936,8 +868,8 @@ class CombinedTDTools:
         """
         Set voltage limits for combined T&D reporting.
 
-        These reduced benchmark limits are reporting-only. They are not enforced
-        as optimization constraints unless a future full constrained solver is attached.
+        The violation and weak-location lists use these limits, and the infeasibility
+        analysis enforces them. The power flow does not enforce them.
 
         Args:
             transmission_vmin_pu: Minimum transmission voltage in p.u.
@@ -959,10 +891,9 @@ class CombinedTDTools:
             "transmission_vmax_pu": transmission_vmax_pu,
             "distribution_vmin_pu": distribution_vmin_pu,
             "distribution_vmax_pu": distribution_vmax_pu,
-            "enforcement": "reporting_only",
         }
         return (
-            "Combined T&D voltage limits updated for reporting-only checks. "
+            "Combined T&D voltage limits updated for violation checks and infeasibility analysis. "
             f"Transmission: {transmission_vmin_pu:.3f}-{transmission_vmax_pu:.3f} p.u. | "
             f"Distribution normalized: {distribution_vmin_pu:.3f}-{distribution_vmax_pu:.3f} p.u."
         )
@@ -974,46 +905,74 @@ class CombinedTDTools:
         top_k: int = 10,
     ) -> str:
         """
-        Run reduced combined T&D voltage-deficit analysis.
+        Run combined T&D infeasibility analysis within the set voltage limits.
 
-        This is not a true slack-current IPOPT infeasibility model. It ranks
-        post-solve voltage-limit deficits and records
-        analysis_basis='post_solve_voltage_deficit'.
+        Finds the least slack power that keeps every transmission and feeder voltage
+        within the limits, where any bus may add or absorb power. Generator voltages may
+        move within the limits. Locations with slack power are where the system falls short.
 
         Args:
-            norm: Severity aggregation norm, either l1 or l2.
-            top_k: Number of weak locations to show.
+            norm: 'l1' concentrates the slack power at few buses; 'l2' spreads it.
+            top_k: Number of locations to show.
 
         Returns:
-            str: Severity score and weak locations.
+            str: Total slack power on each side and the largest locations.
         """
         combined = self._combined()
         if not combined:
             return "Error: Required combined T&D state is missing."
         if not combined.solved or not combined.result:
             return "Error: Required power flow results are missing."
+        if norm not in {"l1", "l2"}:
+            return "Error: norm must be 'l1' or 'l2'."
 
-        weak_locations = self._rank_weak_locations(combined)
-        severities = [float(item["severity_pu"]) for item in weak_locations]
-        if norm == "l1":
-            score = sum(severities)
-        else:
-            score = math.sqrt(sum(value * value for value in severities))
+        try:
+            found = self._coupled_model(combined, norm).infeasibility(
+                combined.voltage_limits, combined.result.solver_requested,
+                combined.result.tolerance, combined.result.max_iter)
+        except Exception as exc:
+            return f"Error: Combined T&D infeasibility analysis failed: {exc}"
 
-        combined.result.analysis_basis = "post_solve_voltage_deficit"
-        combined.result.weak_locations = weak_locations
-        self.registry.set("combined_td:result", combined.result)
-
-        lines = [
-            f"Combined T&D {norm.upper()} voltage-deficit analysis complete.",
-            "Analysis basis: post_solve_voltage_deficit (not true infeasibility-source variables).",
-            f"Severity score: {score:.6f} p.u.",
-            f"Top {min(top_k, len(weak_locations))} weak locations:",
+        feeder_nodes = combined.distribution.model.buses
+        locations = [
+            {
+                "system": item.system,
+                "id": item.location if item.system == "transmission"
+                else f"{feeder_nodes[item.location].NodeName}_{feeder_nodes[item.location].NodePhase}",
+                "slack_kw": item.kva.real,
+                "slack_kvar": item.kva.imag,
+                "slack_kva": abs(item.kva),
+            }
+            for item in found
         ]
-        for idx, item in enumerate(weak_locations[:top_k], start=1):
+        totals = {
+            side: sum(item["slack_kva"] for item in locations if item["system"] == side)
+            for side in ("transmission", "distribution")
+        }
+        combined.result.infeasibility = {
+            "norm": norm,
+            "voltage_limits": dict(combined.voltage_limits),
+            "total_slack_kva": totals,
+            "locations": locations,
+        }
+        limits = combined.voltage_limits
+        lines = [
+            f"Combined T&D {norm.upper()} infeasibility analysis complete for transmission "
+            f"{limits['transmission_vmin_pu']:.3f}-{limits['transmission_vmax_pu']:.3f} p.u. and distribution "
+            f"{limits['distribution_vmin_pu']:.3f}-{limits['distribution_vmax_pu']:.3f} p.u.",
+        ]
+        if not locations:
+            lines.append("The limits can be met without slack power, by moving generator voltages within the limits.")
+            return "\n".join(lines)
+        lines.append(
+            f"The limits cannot be met without slack power: {totals['transmission']:.2f} kVA on the transmission side, "
+            f"{totals['distribution']:.2f} kVA on the feeder, at {len(locations)} locations."
+        )
+        shown = locations[:max(1, min(int(top_k), 200))]
+        lines.append(f"Top {len(shown)} locations (positive = power added):")
+        for idx, item in enumerate(shown, start=1):
             lines.append(
-                f"{idx}. {item['system']} {item['id']} | V={item['voltage_pu']:.4f} p.u. | "
-                f"severity={item['severity_pu']:.6f}"
+                f"{idx}. {item['system']} {item['id']} | P={item['slack_kw']:.3f} kW | Q={item['slack_kvar']:.3f} kVAr"
             )
         return "\n".join(lines)
 
@@ -1030,7 +989,7 @@ class CombinedTDTools:
         if not combined:
             return "Error: Required combined T&D state is missing."
 
-        status = "solved" if combined.solved and combined.result else "not solved"
+        status = "solved" if combined.solved and combined.result else UNSOLVED
         basis = combined.result.analysis_basis if combined.result else "not_available"
         return (
             "--- Combined T&D Summary ---\n"
@@ -1043,13 +1002,16 @@ class CombinedTDTools:
             f"Transmission load: {combined.transmission.total_load_mw:.3f} MW / "
             f"{combined.transmission.total_load_mvar:.3f} MVAr\n"
             f"Distribution load: {combined.distribution.total_load_kw:.3f} kW / "
-            f"{combined.distribution.total_load_kvar:.3f} kVAr\n"
+            f"{combined.distribution.total_load_kvar:.3f} kVAr ({combined.distribution.demand.source})\n"
             f"POI bus: {combined.coupling_port.transmission_bus_id} -> "
             f"{combined.coupling_port.distribution_source_bus}\n"
             f"POI voltage: {combined.coupling_port.transmission_voltage_pu:.4f} p.u.\n"
             f"P/Q exchange: {combined.coupling_port.p_exchange_mw:.4f} MW / "
             f"{combined.coupling_port.q_exchange_mvar:.4f} MVAr\n"
-            f"Voltage reporting basis: transmission already p.u.; distribution normalized by nominal voltage.\n"
+            f"Voltage range: transmission {min(b.voltage_pu for b in combined.transmission.buses.values()):.4f}-"
+            f"{max(b.voltage_pu for b in combined.transmission.buses.values()):.4f} p.u. | distribution "
+            f"{min(min(b.phase_voltage_pu.values()) for b in combined.distribution.buses.values()):.4f}-"
+            f"{max(max(b.phase_voltage_pu.values()) for b in combined.distribution.buses.values()):.4f} p.u. of nominal\n"
             f"Analysis basis: {basis}"
         )
 
@@ -1067,6 +1029,7 @@ class CombinedTDTools:
         port = combined.coupling_port
         return (
             "--- Combined T&D Coupling Port ---\n"
+            f"Status: {'solved' if combined.solved else UNSOLVED}\n"
             f"Transmission POI bus: {port.transmission_bus_id}\n"
             f"Distribution source bus: {port.distribution_source_bus}\n"
             f"Transmission voltage: {port.transmission_voltage_pu:.4f} p.u.\n"
@@ -1184,7 +1147,7 @@ class CombinedTDTools:
                 "distribution_load_mw": combined.distribution.total_load_kw / 1000.0,
                 "coupling_port": asdict(combined.coupling_port),
                 "voltage_limits": combined.voltage_limits,
-                "result": _as_serializable_result(combined.result) if combined.result else None,
+                "result": asdict(combined.result) if combined.result else None,
             }
             rows = [payload]
         elif export_type == "voltages":
@@ -1226,17 +1189,18 @@ class CombinedTDTools:
                 }
             )
         for name, bus in sorted(combined.distribution.buses.items()):
-            rows.append(
-                {
-                    "system": "distribution",
-                    "id": name,
-                    "name": name,
-                    "voltage_pu": bus.voltage_pu,
-                    "nominal_voltage": bus.nominal_voltage_v,
-                    "raw_voltage": bus.voltage_v,
-                    "raw_voltage_units": "V",
-                }
-            )
+            for phase, voltage in sorted(bus.phase_voltage_pu.items()):
+                rows.append(
+                    {
+                        "system": "distribution",
+                        "id": f"{name}_{phase}",
+                        "name": name,
+                        "voltage_pu": voltage,
+                        "nominal_voltage": bus.nominal_voltage_v,
+                        "raw_voltage": voltage * bus.nominal_voltage_v,
+                        "raw_voltage_units": "V",
+                    }
+                )
         return rows
 
     def _voltage_violations(self, combined: CombinedTDNetwork) -> list[dict]:
@@ -1260,13 +1224,13 @@ class CombinedTDTools:
         for name, bus in sorted(combined.distribution.buses.items()):
             vmin = limits["distribution_vmin_pu"]
             vmax = limits["distribution_vmax_pu"]
-            severity = _violation_severity(bus.voltage_pu, vmin, vmax)
+            voltage, severity = _worst_phase(bus, vmin, vmax)
             if severity > 0:
                 violations.append(
                     {
                         "system": "distribution",
                         "id": name,
-                        "voltage_pu": bus.voltage_pu,
+                        "voltage_pu": voltage,
                         "vmin_pu": vmin,
                         "vmax_pu": vmax,
                         "severity_pu": severity,
@@ -1292,12 +1256,12 @@ class CombinedTDTools:
         for name, bus in sorted(combined.distribution.buses.items()):
             vmin = limits["distribution_vmin_pu"]
             vmax = limits["distribution_vmax_pu"]
-            severity = _violation_severity(bus.voltage_pu, vmin, vmax)
+            voltage, severity = _worst_phase(bus, vmin, vmax)
             weak.append(
                 {
                     "system": "distribution",
                     "id": name,
-                    "voltage_pu": bus.voltage_pu,
+                    "voltage_pu": voltage,
                     "severity_pu": severity,
                 }
             )
