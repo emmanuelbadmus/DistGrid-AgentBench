@@ -893,6 +893,14 @@
         "arguments": {}
       },
       {
+        "name": "run_combined_td_powerflow",
+        "arguments": {
+          "solver": "ipopt",
+          "tolerance": 1e-06,
+          "max_iter": 1000
+        }
+      },
+      {
         "name": "summarize_combined_td_results",
         "arguments": {}
       }

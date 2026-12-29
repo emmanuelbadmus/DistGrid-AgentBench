@@ -19,6 +19,7 @@ def main():
     print(combined.run_combined_td_powerflow(solver="ipopt", tolerance=1e-6, max_iter=1000))
     print(combined.summarize_coupling_port())
     print(combined.reset_combined_td_loads())
+    print(combined.run_combined_td_powerflow(solver="ipopt", tolerance=1e-6, max_iter=1000))
     print(combined.summarize_combined_td_results())
 
 

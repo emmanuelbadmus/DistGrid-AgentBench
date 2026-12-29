@@ -83,6 +83,92 @@ def normalize_query_text(text: str) -> str:
 
 
 class WorkflowComparator:
+    # The feeder values each update tool copies from the last solve.
+    FEEDER_UPDATES = {
+        "update_network_voltages": "voltages",
+        "update_loads_curtailed_power": "curtailment",
+        "update_bus_infeasible_currents": "infeasible currents",
+        "update_ev_charger_placement": "EV placement",
+    }
+    # For each study: tools that change its inputs, tools that calculate, and (report tool, what it shows) -> value read.
+    STUDY_TOOLS = {
+        "feeder": (
+            {
+                "load_load", "load_solar", "load_ev_charger_data", "load_distribution_network",
+                "create_and_initialize_model", "set_voltage_limits", "set_cable_current_limits",
+                "set_transformer_loading_limits", "set_ev_charger_placement_targets", "build_constraints",
+                "build_objective",
+            },
+            {"solve"},
+            {
+                ("check_voltage_violations", None): "voltages",
+                ("get_bus_voltages", None): "voltages",
+                ("check_ev_charger_voltage_impacts", None): "voltages",
+                ("plot_network_data", "voltage"): "voltages",
+                ("export_data_to_file", "voltages"): "voltages",
+                ("plot_network_data", "curtailment"): "curtailment",
+                ("list_top_buses", "curtailment"): "curtailment",
+                ("plot_network_data", "infeasibility"): "infeasible currents",
+                ("list_top_buses", "infeasibility"): "infeasible currents",
+                ("plot_network_data", "ev_placement"): "EV placement",
+                ("export_data_to_file", "ev_placement"): "EV placement",
+                ("list_top_buses", "ev_served"): "EV placement",
+                ("list_top_buses", "ev_unserved"): "EV placement",
+                ("summarize_ev_charger_placement", None): "EV placement",
+            },
+        ),
+        "inverter": (
+            {
+                "load_gfi_parameters", "set_gfi_mode", "set_gfi_disturbance", "set_gfi_parameter",
+                "set_simulation_timespan",
+            },
+            {"run_gfi_simulation", "compare_gfi_solvers"},
+            dict.fromkeys(
+                [("check_gfi_stability", None), ("get_gfi_overshoot", None), ("get_gfi_settling_time", None),
+                 ("plot_gfi_results", None)], "simulation"),
+        ),
+        "state estimation": (
+            {
+                "load_dsse_case", "run_truth_powerflow", "generate_measurements_from_truth", "load_measurement_file",
+                "drop_measurements", "inject_bad_data",
+            },
+            {"run_dsse"},
+            dict.fromkeys(
+                [("compute_state_estimation_error", None), ("detect_bad_data", None),
+                 ("plot_estimated_voltage_map", None), ("plot_residuals", None), ("export_dsse_report", None)],
+                "estimate"),
+        ),
+        "combined T&D": (
+            {
+                "load_transmission_network", "prepare_distribution_for_coupling", "create_combined_td_model",
+                "scale_combined_td_loads", "reset_combined_td_loads",
+            },
+            {"run_combined_td_powerflow", "run_combined_td_infeasibility"},
+            dict.fromkeys(
+                [("summarize_coupling_port", None), ("summarize_combined_td_results", None),
+                 ("export_combined_td_results", None), ("list_combined_td_weak_locations", None),
+                 ("list_combined_td_voltage_violations", None)], "solution"),
+        ),
+        "battery": (
+            {
+                "load_battery_specs", "load_load_profile", "load_solar_profile", "load_tariff_structure",
+                "load_grid_prices", "configure_simulation",
+            },
+            {"run_simulation"},
+            dict.fromkeys(
+                [("calculate_savings", None), ("get_simulation_results", None), ("export_simulation_data", None),
+                 ("calculate_electricity_bill", "with_bess"), ("generate_investment_report", None)], "simulation"),
+        ),
+        "PV": (
+            {
+                "load_pv_dataset", "filter_pv_systems", "load_pv_weather_data", "compute_poa_irradiance",
+                "estimate_pv_parameters", "set_calculation_method", "initialize_pv_output_model",
+            },
+            {"calculate_pv_output"},
+            {("summarize_pv_generation", None): "output"},
+        ),
+    }
+
     @staticmethod
     def _canonical_timestamp(value: Any) -> Optional[str]:
         if value is None:
@@ -565,12 +651,55 @@ class WorkflowComparator:
         return f"Empty feeder: {', '.join(empty)} ran on a feeder loaded before load_load"
 
     @staticmethod
+    def _old_result_reason(agent_wf: List[Dict]) -> str:
+        """
+        Why the run reported, plotted or saved an old solution, or "".
+
+        solve() keeps its result apart from the feeder. Voltages, curtailment, infeasible currents and the EV placement
+        stay as they were until their update tool is called, and every report reads the feeder. In all studies, a report
+        is also out of date when a setting or input changed after the last calculation. A report made again later, from
+        the new result, replaces the old one, so only the last call of each report is judged.
+        """
+        old_values: set[str] = set()
+        calculated: set[str] = set()
+        changed: dict[str, str] = {}
+        problems: dict[tuple, str] = {}
+        for step in agent_wf:
+            if step.get("success") is False:
+                continue
+            name, args = step["name"], step.get("arguments") or {}
+            kind = args.get("plot_type") or args.get("export_type") or args.get("metric") or args.get("profile_type")
+            for study, (inputs, calculations, _) in WorkflowComparator.STUDY_TOOLS.items():
+                if name in inputs and study in calculated:
+                    changed[study] = name
+                if name in calculations:
+                    calculated.add(study)
+                    changed.pop(study, None)
+            if name == "solve":
+                old_values = set(WorkflowComparator.FEEDER_UPDATES.values())
+            elif name == "load_distribution_network":
+                old_values = set()
+            old_values.discard(WorkflowComparator.FEEDER_UPDATES.get(name, ""))
+            for study, (_, _, reports) in WorkflowComparator.STUDY_TOOLS.items():
+                shown = reports.get((name, kind)) or reports.get((name, None))
+                if not shown:
+                    continue
+                if shown in old_values:
+                    problems[(name, kind)] = f"{name} showed the {shown} from before the last solve"
+                elif study in changed:
+                    problems[(name, kind)] = f"{name} ran after {changed[study]} without a new calculation"
+                else:
+                    problems.pop((name, kind), None)
+        return f"Old solution: {'; '.join(problems.values())}" if problems else ""
+
+    @staticmethod
     def analyze(agent_wf: List[Dict], ref_wf: List[Dict], query_text: str = "") -> Tuple[bool, str, float]:
         """
         Returns (success, reason, precision) where:
           - success (P@1): True if ALL ground-truth tools are present and
-            matched in the agent workflow, and the final result did not come
-            from a feeder without its load. Extra agent tools are allowed.
+            matched in the agent workflow, the final result did not come from
+            a feeder without its load, and no report shows an old solution.
+            Extra agent tools are allowed.
           - precision: 1.0 only if every successful agent tool call is matched
             to a required ground-truth step. Any extra call makes precision 0.0.
         """
@@ -647,6 +776,9 @@ class WorkflowComparator:
         empty_feeder = WorkflowComparator._empty_feeder_reason(agent_wf, ref_wf)
         if empty_feeder:
             failure_reasons.append(empty_feeder)
+        old_result = WorkflowComparator._old_result_reason(agent_wf)
+        if old_result:
+            failure_reasons.append(old_result)
 
         # --- P@1 passes: all GT tools are covered, on a feeder that carries its load ---
         if failure_reasons:
