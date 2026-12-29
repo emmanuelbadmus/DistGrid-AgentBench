@@ -22,6 +22,7 @@ def main():
     print(simulator.configure_simulation(
         initial_soc=0.5, strategy="arbitrage"))
     print(simulator.run_simulation(verbose=True))
+    print(simulator.calculate_savings(savings_type="arbitrage"))
     print(optimizer.calculate_degradation(years=10, cycles_per_day=2.0,
           calendar_factor=0.2))
     print(optimizer.compare_battery_options(chemistries="lfp_100kwh,nmc_100kwh",

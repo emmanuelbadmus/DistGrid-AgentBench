@@ -15,6 +15,7 @@ def main():
 
     print(simulator.create_and_initialize_model())
     print(simulator.build_constraints(analysis_type="infeasibility_l1"))
+    print(simulator.set_voltage_limits(default_vmin_pu=0.95, default_vmax_pu=1.05))
     print(simulator.set_transformer_loading_limits(rating_multiplier=1.15))
     print(simulator.build_objective(analysis_type="infeasibility_l1"))
     print(simulator.solve(solver="ipopt", tolerance=1e-5, max_iter=1000))

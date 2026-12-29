@@ -594,6 +594,12 @@
         }
       },
       {
+        "name": "calculate_savings",
+        "arguments": {
+          "savings_type": "arbitrage"
+        }
+      },
+      {
         "name": "calculate_degradation",
         "arguments": {
           "years": 10,

@@ -416,6 +416,15 @@
         }
       },
       {
+        "name": "set_combined_td_voltage_limits",
+        "arguments": {
+          "transmission_vmin_pu": 0.99,
+          "transmission_vmax_pu": 1.01,
+          "distribution_vmin_pu": 0.99,
+          "distribution_vmax_pu": 1.01
+        }
+      },
+      {
         "name": "list_combined_td_voltage_violations",
         "arguments": {
           "top_k": 8

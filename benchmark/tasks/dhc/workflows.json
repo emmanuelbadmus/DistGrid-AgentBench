@@ -34,6 +34,13 @@
         }
       },
       {
+        "name": "set_voltage_limits",
+        "arguments": {
+          "default_vmin_pu": 0.95,
+          "default_vmax_pu": 1.05
+        }
+      },
+      {
         "name": "build_objective",
         "arguments": {
           "analysis_type": "dhc_linf"
@@ -45,6 +52,10 @@
       },
       {
         "name": "update_network_voltages",
+        "arguments": {}
+      },
+      {
+        "name": "check_voltage_violations",
         "arguments": {}
       }
     ]
@@ -425,6 +436,13 @@
         "name": "build_constraints",
         "arguments": {
           "analysis_type": "dhc_linf"
+        }
+      },
+      {
+        "name": "set_voltage_limits",
+        "arguments": {
+          "default_vmin_pu": 0.95,
+          "default_vmax_pu": 1.05
         }
       },
       {

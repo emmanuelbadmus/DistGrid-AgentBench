@@ -16,9 +16,11 @@ def main():
 
     print(simulator.create_and_initialize_model())
     print(simulator.build_constraints(analysis_type="dhc_linf"))
+    print(simulator.set_voltage_limits(default_vmin_pu=0.95, default_vmax_pu=1.05))
     print(simulator.build_objective(analysis_type="dhc_linf"))
     print(simulator.solve())
     print(simulator.update_network_voltages())
+    print(analyzer.check_voltage_violations())
 
 
 if __name__ == "__main__":

@@ -299,6 +299,13 @@
         }
       },
       {
+        "name": "set_voltage_limits",
+        "arguments": {
+          "default_vmin_pu": 0.95,
+          "default_vmax_pu": 1.05
+        }
+      },
+      {
         "name": "set_transformer_loading_limits",
         "arguments": {
           "rating_multiplier": 1.15
@@ -1633,6 +1640,13 @@
       {
         "name": "update_network_voltages",
         "arguments": {}
+      },
+      {
+        "name": "plot_network_data",
+        "arguments": {
+          "plot_type": "infeasibility",
+          "feeder": "rochester"
+        }
       },
       {
         "name": "list_top_buses",

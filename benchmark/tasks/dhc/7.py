@@ -17,6 +17,7 @@ def main():
 
     print(simulator.create_and_initialize_model())
     print(simulator.build_constraints(analysis_type="dhc_linf"))
+    print(simulator.set_voltage_limits(default_vmin_pu=0.95, default_vmax_pu=1.05))
     print(simulator.set_transformer_loading_limits(rating_multiplier=1.07))
     print(simulator.set_cable_current_limits(rating_multiplier=1.07))
     print(simulator.build_objective(analysis_type="dhc_linf"))

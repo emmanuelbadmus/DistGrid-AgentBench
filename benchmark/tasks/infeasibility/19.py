@@ -22,6 +22,7 @@ def main():
     print(simulator.solve(solver='ipopt', tolerance=1e-06, max_iter=600))
     print(simulator.update_bus_infeasible_currents(analysis_type='infeasibility_l2'))
     print(simulator.update_network_voltages())
+    print(analyzer.plot_network_data(plot_type='infeasibility', feeder='rochester'))
     print(analyzer.list_top_buses(metric='infeasibility', top_k=10))
     print(analyzer.export_data_to_file(export_type='voltages', file_format='csv'))
 
