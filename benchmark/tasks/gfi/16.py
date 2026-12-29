@@ -10,9 +10,8 @@ def main():
 
     print(loader.load_gfi_parameters())
     print(simulator.set_gfi_mode(mode="PQ"))
-    p = registry.get("gfi:params")
-    print(simulator.set_gfi_parameter(key="R_line_pu", value=p["R_line_pu"] * 3.0))
-    print(simulator.set_gfi_parameter(key="X_line_pu", value=p["X_line_pu"] * 3.0))
+    print(simulator.set_gfi_parameter(key="R_line_pu", value=0.08556))
+    print(simulator.set_gfi_parameter(key="X_line_pu", value=0.084254))
     print(simulator.set_gfi_disturbance(Vmag_dist=0.95))
     print(simulator.set_simulation_timespan())
     print(simulator.run_gfi_simulation(method="full"))

@@ -15,9 +15,11 @@ def main():
     print(simulator.create_and_initialize_model())
     print(simulator.build_constraints(analysis_type="infeasibility_l2"))
     print(simulator.set_voltage_limits(default_vmin_pu=0.97, default_vmax_pu=1.03))
+    print(simulator.set_transformer_loading_limits(rating_multiplier=1.08))
     print(simulator.build_objective(analysis_type="infeasibility_l2"))
     print(simulator.solve(solver="ipopt", tolerance=1e-4, max_iter=250))
     print(simulator.update_bus_infeasible_currents(analysis_type="infeasibility_l2"))
+    print(simulator.update_network_voltages())
     print(analyzer.list_top_buses(metric="infeasibility", top_k=6))
     print(analyzer.check_voltage_violations())
 

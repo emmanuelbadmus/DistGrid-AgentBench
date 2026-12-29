@@ -1,15 +1,15 @@
 from distgrid_bench.tools.network.network_loader import NetworkLoader
 from distgrid_bench.tools.shared_registry import SharedRegistry
-from distgrid_bench.tools.network.network_simulator import NetworkSimulator
+from distgrid_bench.tools.network.network_analyzer import NetworkAnalyzer
 
 
 def main():
     registry = SharedRegistry()
     loader = NetworkLoader(registry)
-    simulator = NetworkSimulator(registry)
+    analyzer = NetworkAnalyzer(registry)
 
     print(loader.load_distribution_network(feeder="glover"))
-    print(simulator.create_and_initialize_model())
+    print(analyzer.plot_network_data(plot_type="voltage", feeder="glover"))
 
 
 if __name__ == "__main__":

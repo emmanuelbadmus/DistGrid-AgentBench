@@ -26,8 +26,11 @@
         }
       },
       {
-        "name": "create_and_initialize_model",
-        "arguments": {}
+        "name": "plot_network_data",
+        "arguments": {
+          "plot_type": "voltage",
+          "feeder": "glover"
+        }
       }
     ]
   },

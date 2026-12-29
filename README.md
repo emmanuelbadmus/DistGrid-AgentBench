@@ -162,7 +162,7 @@ for all families regardless — the evaluator uses that, not the scripts.
 The `run_gfi_simulation` tool requires pyomo. Install with `pip install -e ".[optimization]"` or `pip install pyomo`. Without it, the tool returns a descriptive error string rather than crashing.
 
 **Feeder names are specific to the included dataset.**
-The four feeders in the benchmark tasks (rochester, stowe, south_hero, glover) are real Vermont distribution feeders. Users with access to the proprietary data must place files at the expected paths under `data/inputs/feeders/`, or override the root with `DISTGRID_BENCH_DATA_DIR`. The tool registry itself is not tied to these feeders — the scoring logic accepts any tool calls with matching arguments.
+The four feeder names in the benchmark tasks (rochester, stowe, south_hero, glover) all refer to one real distribution network in South Hero, Vermont; they share the same network model, coordinates and load data. Users with access to the proprietary data must place files at the expected paths under `data/inputs/feeders/`, or override the root with `DISTGRID_BENCH_DATA_DIR`. The tool registry itself is not tied to these feeders — the scoring logic accepts any tool calls with matching arguments.
 
 **Fixed task count.**
 `tasks.py` enforces exactly 20 tasks per family and 200 total. If you fork the benchmark and add or remove tasks, update the assertions in `load_benchmark_cases()` accordingly.

@@ -743,14 +743,14 @@
         "name": "set_gfi_parameter",
         "arguments": {
           "key": "R_line_pu",
-          "value": "<p['R_line_pu'] * 3.0>"
+          "value": 0.08556
         }
       },
       {
         "name": "set_gfi_parameter",
         "arguments": {
           "key": "X_line_pu",
-          "value": "<p['X_line_pu'] * 3.0>"
+          "value": 0.084254
         }
       },
       {

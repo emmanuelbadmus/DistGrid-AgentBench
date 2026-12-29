@@ -938,6 +938,12 @@
         }
       },
       {
+        "name": "calculate_degradation",
+        "arguments": {
+          "years": 10
+        }
+      },
+      {
         "name": "run_sensitivity_analysis",
         "arguments": {
           "parameter": "electricity_price",

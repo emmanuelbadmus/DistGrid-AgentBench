@@ -29,6 +29,7 @@ def main():
 
     print(optimizer.calculate_economics(analysis_type="npv", project_years=10,
           discount_rate=0.06, include_degradation=True, electricity_escalation_rate=0.03))
+    print(optimizer.calculate_degradation(years=10))
     print(optimizer.run_sensitivity_analysis(parameter="electricity_price",
           variations_pct="-30,-15,0,15,30", base_metric="npv"))
     print(optimizer.generate_investment_report(

@@ -150,6 +150,12 @@
         }
       },
       {
+        "name": "set_transformer_loading_limits",
+        "arguments": {
+          "rating_multiplier": 1.08
+        }
+      },
+      {
         "name": "build_objective",
         "arguments": {
           "analysis_type": "infeasibility_l2"
@@ -168,6 +174,10 @@
         "arguments": {
           "analysis_type": "infeasibility_l2"
         }
+      },
+      {
+        "name": "update_network_voltages",
+        "arguments": {}
       },
       {
         "name": "list_top_buses",

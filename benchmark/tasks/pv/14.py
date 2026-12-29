@@ -9,7 +9,7 @@ def main():
     pf = PVGeneration(registry)
 
     print(loader.load_pv_dataset(dataset_name="gmp"))
-    print(analyzer.filter_pv_systems(key="install_year", value=2018, operator="gt"))
+    print(analyzer.filter_pv_systems(key="install_year", value="2018", operator="gt"))
     print(analyzer.estimate_pv_parameters(solver="ipopt"))
     print(pf.set_calculation_method(method="capacity"))
     print(pf.initialize_pv_output_model())

@@ -460,7 +460,7 @@
         "name": "filter_pv_systems",
         "arguments": {
           "key": "install_year",
-          "value": 2018,
+          "value": "2018",
           "operator": "gt"
         }
       },
