@@ -356,12 +356,6 @@
         }
       },
       {
-        "name": "calculate_electricity_bill",
-        "arguments": {
-          "profile_type": "original"
-        }
-      },
-      {
         "name": "calculate_savings",
         "arguments": {
           "savings_type": "arbitrage",
@@ -1224,14 +1218,6 @@
         "arguments": {
           "tariff_name": "tou_summer",
           "demand_charge_override": 22.0
-        }
-      },
-      {
-        "name": "get_profile_statistics",
-        "arguments": {
-          "profile_type": "net_load",
-          "include_hourly_breakdown": true,
-          "percentile_threshold": 95.0
         }
       },
       {

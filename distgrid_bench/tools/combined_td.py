@@ -782,9 +782,9 @@ class CombinedTDTools:
         combined = self._combined()
         if not combined:
             return "Error: Required combined T&D state is missing."
-        tolerance = max(tolerance, 1e-10)
         if tolerance <= 0 or max_iter <= 0:
             return "Error: tolerance and max_iter must both be positive. Combined T&D state was not updated."
+        tolerance = max(tolerance, 1e-10)
 
         try:
             t_load = combined.transmission.total_load_mw

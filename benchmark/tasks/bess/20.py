@@ -13,7 +13,6 @@ def main():
     print(loader.load_load_profile(profile_name='commercial_office', scale_factor=2.0))
     print(loader.load_solar_profile(profile_name='50kw_array', scale_factor=2.0, cloud_cover_factor=0.85))
     print(loader.load_tariff_structure(tariff_name='tou_summer', demand_charge_override=22.0))
-    print(analyzer.get_profile_statistics(profile_type='net_load', include_hourly_breakdown=True, percentile_threshold=95.0))
     print(analyzer.estimate_bess_sizing(application='peak_shaving', target_peak_kw=220.0))
     print(analyzer.estimate_bess_sizing(application='backup', backup_load_kw=75.0, backup_hours=6.0))
     print(simulator.configure_simulation(initial_soc=0.65, strategy='peak_shaving', target_peak_kw=220.0))

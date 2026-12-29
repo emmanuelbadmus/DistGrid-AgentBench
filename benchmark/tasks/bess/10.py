@@ -14,7 +14,6 @@ def main():
     print(loader.load_tariff_structure(tariff_name="tou_summer"))
     print(simulator.configure_simulation(initial_soc=0.40, strategy="arbitrage"))
     print(simulator.run_simulation(verbose=True))
-    print(analyzer.calculate_electricity_bill(profile_type='original'))
     print(simulator.calculate_savings(savings_type="arbitrage", annual_projection=True))
     print(optimizer.calculate_degradation(years=10, cycles_per_day=1.0,
           depth_of_discharge=0.80, calendar_factor=0.15))
