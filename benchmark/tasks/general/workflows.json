@@ -184,7 +184,7 @@
         "name": "export_data_to_file",
         "arguments": {
           "export_type": "nodes",
-          "file_format": "txt"
+          "file_format": "json"
         }
       }
     ]

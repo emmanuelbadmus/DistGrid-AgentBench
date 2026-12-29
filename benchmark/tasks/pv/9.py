@@ -12,6 +12,7 @@ def main():
     print(analyzer.analyze_growth(freq="Y"))
     print(analyzer.detect_outliers(metric="capacity", percentile=99.0))
     print(analyzer.count_pv_systems(scope="active_model"))
+    print(analyzer.validate_value_ranges(min_capacity_kw=0.0, max_capacity_kw=5000.0))
 
 
 if __name__ == "__main__":

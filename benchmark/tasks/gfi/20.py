@@ -11,8 +11,8 @@ def main():
 
     print(loader.load_gfi_parameters())
     print(simulator.set_gfi_mode(mode='VOLT-VAR', K_droop_v=25.0, Vdb=0.015))
-    print(simulator.set_gfi_parameter(key='R_line_pu', value=3.5))
-    print(simulator.set_gfi_parameter(key='X_line_pu', value=3.5))
+    print(simulator.set_gfi_parameter(key='R_line_pu', value=0.09982))
+    print(simulator.set_gfi_parameter(key='X_line_pu', value=0.0982961))
     print(simulator.set_gfi_parameter(key='Tf_ig', value=0.001))
     print(simulator.set_gfi_disturbance(phase_jump_angle=0.25, Vmag_dist=0.88, phase_jump_time=0.2))
     print(simulator.set_simulation_timespan())

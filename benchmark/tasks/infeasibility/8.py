@@ -21,8 +21,8 @@ def main():
     print(simulator.solve(solver="ipopt", tolerance=1e-4, max_iter=300))
     print(simulator.update_bus_infeasible_currents(analysis_type="infeasibility_l1"))
     print(simulator.update_network_voltages())
-    print(analyzer.plot_network_data(plot_type="voltage", feeder="stowe"))
     print(analyzer.plot_network_data(plot_type="infeasibility", feeder="stowe"))
+    print(analyzer.plot_network_data(plot_type="voltage", feeder="stowe"))
 
 
 if __name__ == "__main__":

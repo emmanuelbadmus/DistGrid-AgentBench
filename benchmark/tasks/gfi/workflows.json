@@ -437,7 +437,7 @@
   },
   {
     "id": "011",
-    "query": "Put the PQ inverter on a weaker grid by multiplying the line resistance by 5 and the line reactance by 5, apply a 0.1 rad phase jump, then report stability, settling time, and plot the response.",
+    "query": "Put the PQ inverter on a weaker grid by raising the line resistance to 0.1426 p.u. and the line reactance to 0.140423 p.u., five times their base values, apply a 0.1 rad phase jump, then report stability, settling time, and plot the response.",
     "workflow": [
       {
         "name": "load_gfi_parameters",
@@ -950,7 +950,7 @@
   },
   {
     "id": "020",
-    "query": "Stress Volt-Var control on a weak grid by setting K_droop_v to 25.0, voltage deadband to 0.015, line resistance and reactance to 3.5 p.u., current-control filter time constant to 0.001, applying a 0.88 p.u. voltage sag plus a 0.25 rad phase jump at 0.2 seconds, and checking both solvers, stability, settling, reactive-power overshoot, and the saved plot.",
+    "query": "Stress Volt-Var control on a weak grid by setting K_droop_v to 25.0, voltage deadband to 0.015, line resistance to 0.09982 p.u. and line reactance to 0.0982961 p.u., current-control filter time constant to 0.001, applying a 0.88 p.u. voltage sag plus a 0.25 rad phase jump at 0.2 seconds, and checking both solvers, stability, settling, reactive-power overshoot, and the saved plot.",
     "workflow": [
       {
         "name": "load_gfi_parameters",
@@ -968,14 +968,14 @@
         "name": "set_gfi_parameter",
         "arguments": {
           "key": "R_line_pu",
-          "value": 3.5
+          "value": 0.09982
         }
       },
       {
         "name": "set_gfi_parameter",
         "arguments": {
           "key": "X_line_pu",
-          "value": 3.5
+          "value": 0.0982961
         }
       },
       {

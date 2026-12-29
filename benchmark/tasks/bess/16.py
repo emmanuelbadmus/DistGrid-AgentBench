@@ -22,7 +22,7 @@ def main():
     print(analyzer.calculate_electricity_bill(
         profile_type="original", include_demand_breakdown=True))
     print(simulator.compare_strategies(
-        strategies="arbitrage,peak_shaving,self_consumption", metric="peak_reduction"))
+        strategies="arbitrage,peak_shaving,self_consumption"))
     print(simulator.configure_simulation(initial_soc=0.5,
           strategy="peak_shaving", target_peak_kw=280.0))
     print(simulator.run_simulation(verbose=True))

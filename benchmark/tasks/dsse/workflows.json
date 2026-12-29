@@ -445,7 +445,7 @@
   },
   {
     "id": "011",
-    "query": "For a Rochester bad-data scenario with 0.003 p.u. noise and 75 percent coverage, inject bad data into 5 percent of measurements at 0.08 p.u. magnitude, drop 10 percent, estimate the state, and report flagged measurements at threshold 3.5.",
+    "query": "For a Rochester bad-data scenario with 0.003 p.u. noise and 75 percent coverage, inject bad data into 5 percent of measurements at 0.08 p.u. magnitude, drop 10 percent, estimate the state, report flagged measurements at threshold 3.5, and save the residual plot.",
     "workflow": [
       {
         "name": "load_distribution_network",
@@ -496,6 +496,10 @@
         "arguments": {
           "normalized_residual_threshold": 3.5
         }
+      },
+      {
+        "name": "plot_residuals",
+        "arguments": {}
       }
     ]
   },

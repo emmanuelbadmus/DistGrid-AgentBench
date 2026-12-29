@@ -22,6 +22,7 @@ def main():
     print(simulator.solve(solver="ipopt", tolerance=1e-4, max_iter=1500))
     print(simulator.update_ev_charger_placement(min_served_kw=1e-3))
     print(simulator.update_network_voltages())
+    print(analyzer.check_ev_charger_voltage_impacts())
     print(analyzer.list_top_buses(metric="ev_served", top_k=5))
     print(analyzer.plot_network_data(plot_type="ev_placement", feeder="glover"))
 

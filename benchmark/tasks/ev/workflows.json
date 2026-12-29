@@ -554,13 +554,6 @@
         "arguments": {}
       },
       {
-        "name": "set_voltage_limits",
-        "arguments": {
-          "default_vmin_pu": 0.95,
-          "default_vmax_pu": 1.05
-        }
-      },
-      {
         "name": "set_ev_charger_placement_targets",
         "arguments": {
           "max_chargers": 4
@@ -1032,6 +1025,10 @@
       },
       {
         "name": "update_network_voltages",
+        "arguments": {}
+      },
+      {
+        "name": "check_ev_charger_voltage_impacts",
         "arguments": {}
       },
       {

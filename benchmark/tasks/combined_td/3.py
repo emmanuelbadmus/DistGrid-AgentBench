@@ -13,8 +13,8 @@ def main():
     print(loader.load_distribution_network(feeder="rochester"))
     print(combined.prepare_distribution_for_coupling(feeder="rochester"))
     print(combined.create_combined_td_model(transmission_poi_bus=14))
-    print(combined.summarize_coupling_port())
     print(combined.run_combined_td_powerflow(solver="ipopt", tolerance=1e-6, max_iter=1000))
+    print(combined.summarize_coupling_port())
     print(combined.summarize_combined_td_results())
 
 

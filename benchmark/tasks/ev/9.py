@@ -15,7 +15,6 @@ def main():
     print(loader.load_ev_charger_data(feeder="rochester", demand_scale=1.2))
     print(loader.load_distribution_network(feeder="rochester"))
     print(simulator.create_and_initialize_model())
-    print(simulator.set_voltage_limits(default_vmin_pu=0.95, default_vmax_pu=1.05))
     print(simulator.set_ev_charger_placement_targets(max_chargers=4))
     print(simulator.build_constraints(analysis_type="ev_placement_l2", max_chargers=4))
     print(simulator.build_objective(analysis_type="ev_placement_l2"))

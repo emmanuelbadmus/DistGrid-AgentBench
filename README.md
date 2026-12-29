@@ -146,6 +146,9 @@ python3 -m distgrid_bench.evaluate --results results.jsonl --gt_path benchmark
 The evaluator scores each run against the canonical ground-truth workflows,
 prints P@1 and precision per task family, and writes `evaluation/per_task_results.csv`.
 
+A workflow step marked `"optional": true` is one the task can be read with or without.
+It is never counted as missing or as an extra call.
+
 ## Known Limitations
 
 **Partial benchmark coverage without proprietary data.**

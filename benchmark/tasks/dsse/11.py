@@ -17,6 +17,7 @@ def main():
     print(dsse.build_measurement_topology())
     print(dsse.run_dsse())
     print(dsse.detect_bad_data(normalized_residual_threshold=3.5))
+    print(dsse.plot_residuals())
 
 
 if __name__ == "__main__":

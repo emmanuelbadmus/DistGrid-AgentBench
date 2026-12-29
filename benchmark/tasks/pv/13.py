@@ -10,8 +10,7 @@ def main():
 
     print(loader.load_pv_dataset(dataset_name="bed"))
     print(analyzer.filter_pv_systems(key="inverter_model",
-          value="Unknown", operator="contains"))
-    # Note: Logic usually implies we filter TO remove unknown, but tool filters to KEEP match.
+          value="None"))
     # Example flows often demo functionality. Let's assume we want to study the unknowns here, or simulate correcting them.
     print(analyzer.estimate_pv_parameters(solver="ipopt", verbose=True))
     # fallback since unknown inverter

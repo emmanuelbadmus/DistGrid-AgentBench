@@ -75,7 +75,7 @@
   },
   {
     "id": "004",
-    "query": "Load the commercial office profile and double the 50 kW solar array. Under 80 percent cloud cover, check whether the site still reaches the 85 percent self-consumption target.",
+    "query": "Load the commercial office profile and double the 50 kW solar array. With a 0.8 solar cloud-cover factor, check whether the site still reaches the 85 percent self-consumption target.",
     "workflow": [
       {
         "name": "load_load_profile",
@@ -116,12 +116,6 @@
           "project_years": 15,
           "comparison_metric": "tco",
           "cycles_per_day": 1.5
-        }
-      },
-      {
-        "name": "load_battery_specs",
-        "arguments": {
-          "spec_name": "lfp_100kwh"
         }
       },
       {
@@ -383,7 +377,7 @@
   },
   {
     "id": "011",
-    "query": "At a residential home with the 50 kW solar array scaled to 30 percent and 75 percent cloud cover, run LFP 100 kWh self-consumption starting at 50 percent SOC, estimate backup duration for a 4 kW critical load from 90 percent SOC to 10 percent including load-shedding options, calculate total annual savings, then generate a full 12-year investment report with electricity-price sensitivity and degradation at 0.5 cycles per day, a 5 percent discount rate and 2 percent electricity escalation.",
+    "query": "At a residential home with the 50 kW solar array scaled to 30 percent and a 0.75 solar cloud-cover factor, run LFP 100 kWh self-consumption starting at 50 percent SOC, estimate backup duration for a 4 kW critical load from 90 percent SOC to 10 percent including load-shedding options, calculate total annual savings, then generate a full 12-year investment report with electricity-price sensitivity and degradation at 0.5 cycles per day, a 5 percent discount rate and 2 percent electricity escalation.",
     "workflow": [
       {
         "name": "load_battery_specs",
@@ -832,8 +826,7 @@
       {
         "name": "compare_strategies",
         "arguments": {
-          "strategies": "arbitrage,peak_shaving,self_consumption",
-          "metric": "peak_reduction"
+          "strategies": "arbitrage,peak_shaving,self_consumption"
         }
       },
       {
@@ -963,7 +956,7 @@
   },
   {
     "id": "018",
-    "query": "Check a cloudy residential setup where the 50 kW solar profile is scaled to 20 percent under 90 percent cloud cover, and the LFP battery is 40 kWh / 5 kW. Use the summer TOU tariff with demand charge 8.0, get the net-load profile statistics with hourly breakdown, analyze self-consumption including export analysis targeting 85 percent, estimate BESS sizing for a 5 kW critical load over 8 hours, configure and run a self-consumption simulation in verbose mode, estimate backup duration for that same 5 kW load from full charge including load-shedding options, calculate total annual savings with annual projection, then generate a full 12-year investment report with electricity-price sensitivity and degradation at 0.5 cycles per day, a 5 percent discount rate and 2 percent electricity escalation.",
+    "query": "Check a cloudy residential setup where the 50 kW solar profile is scaled to 20 percent with a 0.9 solar cloud-cover factor, and the LFP battery is 40 kWh / 5 kW. Use the summer TOU tariff with demand charge 8.0, get the net-load profile statistics with hourly breakdown, analyze self-consumption including export analysis targeting 85 percent, estimate BESS sizing for a 5 kW critical load over 8 hours, configure and run a self-consumption simulation in verbose mode, estimate backup duration for that same 5 kW load from full charge including load-shedding options, calculate total annual savings with annual projection, then generate a full 12-year investment report with electricity-price sensitivity and degradation at 0.5 cycles per day, a 5 percent discount rate and 2 percent electricity escalation.",
     "workflow": [
       {
         "name": "load_load_profile",
@@ -1084,7 +1077,7 @@
   },
   {
     "id": "019",
-    "query": "Run the NMC case with office load scaled by 1.5x and solar scaled by 1.5x under 90 percent cloud cover, volatile grid prices at a 1.6x price multiplier over 48 hours, 120 kW power override, compare peak-shaving, self-consumption, TOU, and arbitrage strategies on energy savings, then configure an arbitrage simulation starting at 45% initial SOC and run it for 48 hours, get the simulation results summary as statistics, report arbitrage savings with annual projection, compute 10-year degradation at 2.0 cycles per day and 85% depth of discharge, estimate backup duration for a 50 kW critical load starting at 90% SOC with a 10% minimum and load shedding options, run a 15-year LFP vs NMC lifecycle comparison on NPV at 2.0 cycles per day, and generate a 10-year investment report with sensitivity and degradation.",
+    "query": "Run the NMC case with office load scaled by 1.5x and solar scaled by 1.5x with a 0.9 solar cloud-cover factor, volatile grid prices at a 1.6x price multiplier over 48 hours, 120 kW power override, compare peak-shaving, self-consumption, TOU, and arbitrage strategies on energy savings, then configure an arbitrage simulation starting at 45% initial SOC and run it for 48 hours, get the simulation results summary as statistics, report arbitrage savings with annual projection, compute 10-year degradation at 2.0 cycles per day and 85% depth of discharge, estimate backup duration for a 50 kW critical load starting at 90% SOC with a 10% minimum and load shedding options, run a 15-year LFP vs NMC lifecycle comparison on NPV at 2.0 cycles per day, and generate a 10-year investment report with sensitivity and degradation.",
     "workflow": [
       {
         "name": "load_battery_specs",

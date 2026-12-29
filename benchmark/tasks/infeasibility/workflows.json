@@ -353,7 +353,7 @@
   },
   {
     "id": "006",
-    "query": "At Rochester, use 2025-03-19 15:00 and keep buses 14 and 32 especially tight during the L2 infeasibility screen, then list the top eight problem buses and export voltages to CSV.",
+    "query": "At Rochester, use 2025-03-19 15:00 and keep buses 14 and 32 within 0.985 to 1.015 p.u. inside a 0.95 to 1.05 p.u. global band during the L2 infeasibility screen, then list the top eight problem buses and export voltages to CSV.",
     "workflow": [
       {
         "name": "load_load",
@@ -605,14 +605,14 @@
       {
         "name": "plot_network_data",
         "arguments": {
-          "plot_type": "voltage",
+          "plot_type": "infeasibility",
           "feeder": "stowe"
         }
       },
       {
         "name": "plot_network_data",
         "arguments": {
-          "plot_type": "infeasibility",
+          "plot_type": "voltage",
           "feeder": "stowe"
         }
       }
@@ -785,7 +785,8 @@
         "name": "update_bus_infeasible_currents",
         "arguments": {
           "analysis_type": "infeasibility_l1"
-        }
+        },
+        "optional": true
       },
       {
         "name": "update_network_voltages",

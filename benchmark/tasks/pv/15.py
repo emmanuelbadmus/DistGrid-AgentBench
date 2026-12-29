@@ -8,8 +8,8 @@ def main():
     pf = PVGeneration(registry)
 
     print(loader.load_pv_dataset(dataset_name="vec"))
-    print(pf.load_pv_weather_data(source="local"))
-    print(pf.compute_poa_irradiance())
+    print(pf.load_pv_weather_data(start_date="2025-06-21", end_date="2025-06-21", source="local"))
+    print(pf.compute_poa_irradiance(start_date="2025-06-21", end_date="2025-06-21"))
     print(pf.estimate_pv_parameters(solver='ipopt'))
     print(pf.set_calculation_method(
         method='diode', timestamp="2025-06-21T12:00:00"))

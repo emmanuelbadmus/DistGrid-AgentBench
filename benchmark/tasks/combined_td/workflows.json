@@ -86,16 +86,17 @@
         }
       },
       {
-        "name": "summarize_coupling_port",
-        "arguments": {}
-      },
-      {
         "name": "run_combined_td_powerflow",
         "arguments": {
           "solver": "ipopt",
           "tolerance": 1e-06,
           "max_iter": 1000
         }
+      },
+      {
+        "name": "summarize_coupling_port",
+        "arguments": {},
+        "optional": true
       },
       {
         "name": "summarize_combined_td_results",
@@ -355,10 +356,6 @@
         }
       },
       {
-        "name": "summarize_coupling_port",
-        "arguments": {}
-      },
-      {
         "name": "run_combined_td_powerflow",
         "arguments": {
           "solver": "ipopt",
@@ -374,6 +371,11 @@
           "distribution_vmin_pu": 0.98,
           "distribution_vmax_pu": 1.02
         }
+      },
+      {
+        "name": "summarize_coupling_port",
+        "arguments": {},
+        "optional": true
       },
       {
         "name": "list_combined_td_voltage_violations",
@@ -471,7 +473,8 @@
       },
       {
         "name": "summarize_combined_td_results",
-        "arguments": {}
+        "arguments": {},
+        "optional": true
       },
       {
         "name": "summarize_coupling_port",

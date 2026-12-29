@@ -11,10 +11,10 @@ def main():
     print(loader.load_pv_dataset(dataset_name="vec"))
     print(analyzer.load_pv_weather_data(start_date="2016-07-04",
           end_date="2016-07-05", check_time=True, source="local"))
-    print(analyzer.compute_poa_irradiance(start_date="2016-07-04",
+    print(analyzer.compute_poa_irradiance(start_date="2016-07-04", end_date="2016-07-05",
           start_time="08:00:00", end_time="18:00:00"))
     print(pf.set_calculation_method(
-        method="auto", timestamp="2016-07-04T12:00:00"))
+        method="auto"))
     print(pf.initialize_pv_output_model())
     print(pf.calculate_pv_output(execution_mode="sequential"))
     print(pf.summarize_pv_generation(verbosity="high"))

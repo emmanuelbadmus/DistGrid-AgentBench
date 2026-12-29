@@ -16,6 +16,7 @@ import math
 import argparse
 import logging
 import unicodedata
+from datetime import datetime
 from pathlib import Path
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
@@ -84,7 +85,6 @@ def normalize_query_text(text: str) -> str:
 class WorkflowComparator:
     @staticmethod
     def _canonical_timestamp(value: Any) -> Optional[str]:
-        from datetime import datetime
         if value is None:
             return None
         text = str(value).strip()
@@ -93,9 +93,17 @@ class WorkflowComparator:
         normalized = text.replace("T", " ")
         if normalized.endswith("Z"):
             normalized = normalized[:-1]
-        for fmt in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
-                    "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %I:%M:%S %p",
-                    "%m/%d/%Y %I:%M %p", "%m/%d/%Y %H:%M", "%m/%d/%Y"]:
+        formats = [
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%d %H:%M",
+            "%Y-%m-%d",
+            "%m/%d/%Y %H:%M:%S",
+            "%m/%d/%Y %I:%M:%S %p",
+            "%m/%d/%Y %I:%M %p",
+            "%m/%d/%Y %H:%M",
+            "%m/%d/%Y",
+        ]
+        for fmt in formats:
             try:
                 return datetime.strptime(normalized, fmt).strftime("%Y-%m-%d %H:%M:%S")
             except ValueError:
@@ -113,16 +121,26 @@ class WorkflowComparator:
             return False
 
     @staticmethod
-    def _numeric_match(av: Any, rv: Any, key: str) -> bool:
-        strict_keys = {"tolerance", "noise_std_pu", "magnitude_pu",
-                       "normalized_residual_threshold", "coverage",
-                       "target_fraction", "max_iter", "top_k", "bins"}
+    def _numeric_match(agent_value: Any, ref_value: Any, key: str) -> bool:
+        av = float(agent_value)
+        rv = float(ref_value)
+        strict_keys = {
+            "tolerance",
+            "noise_std_pu",
+            "magnitude_pu",
+            "normalized_residual_threshold",
+            "coverage",
+            "target_fraction",
+            "max_iter",
+            "top_k",
+            "bins",
+        }
         if key in strict_keys:
-            return math.isclose(float(av), float(rv), rel_tol=1e-6, abs_tol=1e-9)
-        return math.isclose(float(av), float(rv), rel_tol=1e-4, abs_tol=5e-5)
+            return math.isclose(av, rv, rel_tol=1e-6, abs_tol=1e-9)
+        return math.isclose(av, rv, rel_tol=1e-4, abs_tol=5e-5)
 
     @staticmethod
-    def _normalize_arg(arg: Any) -> Any:
+    def _normalize_arg(arg):
         if isinstance(arg, (list, tuple)):
             return [WorkflowComparator._normalize_arg(x) for x in arg]
         if isinstance(arg, dict):
@@ -141,11 +159,17 @@ class WorkflowComparator:
     @staticmethod
     def _collapse_idempotent_ref_steps(ref_wf: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         idempotent_tools = {
-            "load_distribution_network", "load_load", "load_solar",
-            "load_battery_specs", "load_pv_dataset", "load_transmission_network",
-            "prepare_distribution_for_coupling", "load_dsse_case", "load_gfi_parameters",
+            "load_distribution_network",
+            "load_load",
+            "load_solar",
+            "load_battery_specs",
+            "load_pv_dataset",
+            "load_transmission_network",
+            "prepare_distribution_for_coupling",
+            "load_dsse_case",
+            "load_gfi_parameters",
         }
-        seen: set = set()
+        seen = set()
         collapsed = []
         for step in ref_wf:
             key = WorkflowComparator._canonical_step(step)
@@ -170,30 +194,98 @@ class WorkflowComparator:
 
     @staticmethod
     def _query_requests_top_k(query_text: str, value: Any = None) -> bool:
-        return "top" in str(query_text or "").lower()
+        query = str(query_text or "").lower()
+        return "top" in query or re.search(r"\b\w+-bus placement summary", query) is not None
+
+    @staticmethod
+    def _query_states_number(query_text: str, value: Any) -> bool:
+        """Whether the question gives this number, as written or as a percentage."""
+        if not WorkflowComparator._is_numeric(value):
+            return False
+        numbers = [float(n) for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", str(query_text or ""))]
+        return any(math.isclose(n, float(value)) or math.isclose(n / 100, float(value)) for n in numbers)
+
+    @staticmethod
+    def _date_range_matches(aa: Dict, ra: Dict, tool_name: str) -> bool:
+        """
+        Whether the requested days are covered and the range does not end before it starts.
+
+        One day may be written as ending on that day or at midnight of the next. The
+        irradiance period only has to lie inside the days the reference covers.
+        """
+        def day(value):
+            stamp = pd.to_datetime(value, errors="coerce")
+            return None if pd.isna(stamp) else stamp.normalize()
+
+        start, end = day(aa.get("start_date")), day(aa.get("end_date"))
+        last = day(ra.get("end_date"))
+        if start is None or end is None or end < start:
+            return False
+        if last is None:
+            return True
+        return end <= last + pd.Timedelta(days=1) and (tool_name == "compute_poa_irradiance" or end >= last)
+
+    @staticmethod
+    def _apply_line_multipliers(workflow: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Write line impedances as the values the simulation ends up with.
+
+        set_gfi_parameter reads a line resistance or reactance above 1 as a multiplier of
+        the present value, so 5 and five times the base value leave the same model.
+        """
+        base = {"R_line_pu": 0.02852, "X_line_pu": 0.0280846}
+        present, resolved = dict(base), []
+        for step in workflow:
+            args = step.get("arguments", {}) or {}
+            key = args.get("key")
+            if step.get("name") == "load_gfi_parameters":
+                present = dict(base)
+            elif (
+                step.get("name") == "set_gfi_parameter"
+                and key in base
+                and step.get("success") is not False
+                and WorkflowComparator._is_numeric(args.get("value"))
+            ):
+                value = float(args["value"])
+                present[key] = present[key] * value if value > 1.0 else value
+                step = {**step, "arguments": {**args, "value": present[key]}}
+            resolved.append(step)
+        return resolved
 
     @staticmethod
     def _query_requests_sensitivity_variations(query_text: str) -> bool:
         query = str(query_text or "").lower()
         if "sensitivity" not in query:
             return False
+        # Keep explicit grids strict, e.g. "-30, -15, 0, +15, +30 percent"
+        # or "-17.5, 0, and +17.5 percent".
         sensitivity_clause = query[query.find("sensitivity"):]
-        signed_variations = re.findall(r"[-+]\s*\d+(?:\.\d+)?", sensitivity_clause)
         numbers = re.findall(r"[-+]?\d+(?:\.\d+)?", sensitivity_clause)
+        signed_variations = re.findall(r"[-+]\s*\d+(?:\.\d+)?", sensitivity_clause)
         return "grid" in sensitivity_clause or len(signed_variations) >= 2 or len(numbers) >= 3
 
     @staticmethod
     def _query_allows_any_node_file_format(query_text: str) -> bool:
         query = str(query_text or "").lower()
-        return ("machine-readable node list" in query
-                and "json" not in query and "txt" not in query and "csv" not in query)
+        return (
+            "machine-readable node list" in query
+            and "json" not in query
+            and "txt" not in query
+            and "csv" not in query
+        )
 
     @staticmethod
-    def args_match(agent_args: Dict, ref_args: Dict, tool_name: str,
-                   ref_feeder=None, query_text: str = "") -> Tuple[bool, str]:
+    def args_match(
+        agent_args: Dict,
+        ref_args: Dict,
+        tool_name: str,
+        ref_feeder=None,
+        query_text: str = "",
+    ) -> Tuple[bool, str]:
         aa = agent_args.copy()
         ra = ref_args.copy()
 
+        # Cleanup None fields
         for k, v in ra.items():
             if k not in aa and v is None:
                 aa[k] = None
@@ -203,26 +295,73 @@ class WorkflowComparator:
 
         if tool_name == "load_solar":
             for k in ["feeder", "latitude", "longitude"]:
-                aa.pop(k, None); ra.pop(k, None)
+                aa.pop(k, None)
+                ra.pop(k, None)
 
         if tool_name == "set_gfi_mode":
-            gfi_defaults = {"K_droop_f": 20.0, "f_db": 0.0005, "K_droop_v": 20.0, "Vdb": 0.01}
+            gfi_defaults = {
+                "K_droop_f": 20.0,
+                "f_db": 0.0005,
+                "K_droop_v": 20.0,
+                "Vdb": 0.01,
+            }
             for key, default in gfi_defaults.items():
                 if key in ra and (key not in aa or aa.get(key) is None):
                     if WorkflowComparator._is_numeric(ra[key]) and math.isclose(
-                            float(ra[key]), default, rel_tol=1e-9, abs_tol=1e-12):
+                        float(ra[key]), default, rel_tol=1e-9, abs_tol=1e-12
+                    ):
                         aa[key] = default
 
         if tool_name == "compare_strategies":
             for key in ("strategies",):
                 if key in aa and key in ra:
-                    aa[key] = ",".join(sorted(p.strip().lower() for p in str(aa.get(key, "")).split(",") if p.strip()))
-                    ra[key] = ",".join(sorted(p.strip().lower() for p in str(ra.get(key, "")).split(",") if p.strip()))
+                    aa[key] = ",".join(
+                        sorted(
+                            part.strip().lower()
+                            for part in str(aa.get(key, "")).split(",")
+                            if part.strip()
+                        )
+                    )
+                    ra[key] = ",".join(
+                        sorted(
+                            part.strip().lower()
+                            for part in str(ra.get(key, "")).split(",")
+                            if part.strip()
+                        )
+                    )
 
-        ignored_keys = {"backend", "capacity_override_kwh", "check_time",
-                        "distribution_source_bus", "efficiency_override", "limit",
-                        "path_glm", "path_raw", "power_override_kw", "save_path", "verbose"}
-
+        ignored_keys = {
+            "backend",
+            "distribution_source_bus",
+            "path_glm",
+            "path_raw",
+            "save_path",
+            "verbose",
+        }
+        # Compared only when the question gives the number: a battery size or a row count
+        # that only the reference mentions is not something an agent could know.
+        for key in ("capacity_override_kwh", "efficiency_override", "limit", "power_override_kw"):
+            if not WorkflowComparator._query_states_number(query_text, ra.get(key)):
+                ignored_keys.add(key)
+        if "alignment" not in str(query_text or "").lower():
+            ignored_keys.add("check_time")
+        if "verbosity" not in str(query_text or "").lower():
+            ignored_keys.add("verbosity")
+        if tool_name == "analyze_distribution" and "bins" in ra:
+            if not WorkflowComparator._query_states_number(query_text, ra["bins"]):
+                # "High-resolution" without a number: anything finer than the tool's 10 bins.
+                if "high-resolution" in str(query_text or "").lower() and not (
+                    WorkflowComparator._is_numeric(aa.get("bins")) and float(aa["bins"]) > 10
+                ):
+                    return False, f"Mismatch bins: {aa.get('bins')} is not finer than the default 10"
+                ignored_keys.add("bins")
+        if tool_name == "compare_with_feeder":
+            if not WorkflowComparator._query_states_number(query_text, ra.get("substation_id")):
+                ignored_keys |= {"dataset_name", "substation_id", "feeder_id"}
+        if tool_name in {"load_pv_weather_data", "compute_poa_irradiance"} and "start_date" in ra:
+            if not WorkflowComparator._date_range_matches(aa, ra, tool_name):
+                return False, f"Mismatch dates: {aa.get('start_date')} to {aa.get('end_date')}"
+            ignored_keys.add("end_date")
         if tool_name in {"solve", "run_combined_td_powerflow"}:
             for key in ("solver", "tolerance", "max_iter"):
                 if key in ra and not WorkflowComparator._query_requests_arg(query_text, key, ra.get(key)):
@@ -241,17 +380,23 @@ class WorkflowComparator:
             if "variations_pct" in ra and not WorkflowComparator._query_requests_sensitivity_variations(query_text):
                 ignored_keys.add("variations_pct")
         if tool_name == "load_load_profile":
-            if ("hours_to_load" in ra
-                    and WorkflowComparator._is_numeric(ra.get("hours_to_load"))
-                    and math.isclose(float(ra.get("hours_to_load")), 24.0, rel_tol=1e-9, abs_tol=1e-12)
-                    and aa.get("hours_to_load") is None):
+            # The load-profile tool defaults to a full 24-hour day when the
+            # argument is omitted/null, so treat that as equivalent to an
+            # explicit 24-hour request without relaxing custom horizons.
+            if (
+                "hours_to_load" in ra
+                and WorkflowComparator._is_numeric(ra.get("hours_to_load"))
+                and math.isclose(float(ra.get("hours_to_load")), 24.0, rel_tol=1e-9, abs_tol=1e-12)
+                and aa.get("hours_to_load") is None
+            ):
                 aa["hours_to_load"] = 24
-
         for k in ignored_keys:
-            aa.pop(k, None); ra.pop(k, None)
+            aa.pop(k, None)
+            ra.pop(k, None)
 
         if "feeder" in aa and "feeder" in ra:
             af, rf = str(aa.get("feeder")), str(ra.get("feeder"))
+            # 'active' means "use whatever load_distribution_network loaded" — equivalent to any named feeder
             load_dist = tool_name == "prepare_distribution_for_coupling"
             if af != rf and not (load_dist and af == "active"):
                 return False, "Feeder mismatch"
@@ -279,24 +424,69 @@ class WorkflowComparator:
                 if not WorkflowComparator._numeric_match(av, rv, k):
                     return False, f"Mismatch {k}: {av} != {rv}"
                 continue
+            if isinstance(av, (list, tuple)) and isinstance(rv, (list, tuple)):
+                # Bus numbers and column names: the order they are listed in means nothing
+                if sorted(map(str, WorkflowComparator._normalize_arg(av))) != sorted(
+                    map(str, WorkflowComparator._normalize_arg(rv))
+                ):
+                    return False, f"Mismatch {k}: {av} != {rv}"
+                continue
             if WorkflowComparator._normalize_arg(av) != WorkflowComparator._normalize_arg(rv):
                 return False, f"Mismatch {k}: {av} != {rv}"
         return True, ""
 
     @staticmethod
-    def _network_loaded_implicitly(agent_wf: List[Dict], ref_step: Dict) -> bool:
+    def _matches_export_nodes_equivalent(
+        agent_step: Dict[str, Any], ref_step: Dict[str, Any], ref_wf: List[Dict[str, Any]]
+    ) -> bool:
+        """
+        Whether a full node export may stand in for a filtered one.
+
+        Only for the second of two exports of the same filtered nodes, where the question
+        does not say if the second file is filtered too. Elsewhere the filter was asked for.
+        """
+        if ref_step.get("name") != "export_nodes_by_voltage_condition":
+            return False
+        def nodes(step):
+            args = step.get("arguments", {}) or {}
+            return args.get("voltage"), args.get("condition")
+        same = [s for s in ref_wf if s.get("name") == ref_step["name"] and nodes(s) == nodes(ref_step)]
+        if len(same) < 2 or ref_step is same[0]:
+            return False
+        if agent_step.get("name") != "export_data_to_file":
+            return False
+        agent_args = agent_step.get("arguments", {}) or {}
+        ref_args = ref_step.get("arguments", {}) or {}
+        if str(agent_args.get("export_type", "")).lower() != "nodes":
+            return False
+        agent_format = str(agent_args.get("file_format", "")).lower()
+        ref_format = str(ref_args.get("file_format", "")).lower()
+        return bool(agent_format and agent_format == ref_format)
+
+    @staticmethod
+    def _tools_equivalent(
+        agent_step: Dict[str, Any], ref_step: Dict[str, Any], ref_wf: List[Dict[str, Any]]
+    ) -> bool:
+        return WorkflowComparator._matches_export_nodes_equivalent(agent_step, ref_step, ref_wf)
+
+    @staticmethod
+    def _network_loaded_implicitly(agent_wf: List[Dict[str, Any]], ref_step: Dict[str, Any]) -> bool:
         if ref_step.get("name") != "load_distribution_network":
             return False
         ref_feeder = str((ref_step.get("arguments", {}) or {}).get("feeder", "")).lower()
         if not ref_feeder:
             return False
         network_dependent_tools = {
-            "calculate_total_power", "check_voltage_violations",
-            "export_nodes_by_voltage_condition", "get_bus_voltages", "plot_network_data",
+            "calculate_total_power",
+            "check_voltage_violations",
+            "export_nodes_by_voltage_condition",
+            "get_bus_voltages",
+            "plot_network_data",
         }
         feeder_seen = any(
             str((step.get("arguments", {}) or {}).get("feeder", "")).lower() == ref_feeder
-            for step in agent_wf if step.get("name") in {"load_load", "load_solar"}
+            for step in agent_wf
+            if step.get("name") in {"load_load", "load_solar"}
         )
         dependent_success = any(
             step.get("name") in network_dependent_tools and step.get("success") is not False
@@ -305,32 +495,104 @@ class WorkflowComparator:
         return feeder_seen and dependent_success
 
     @staticmethod
+    def _ev_constraints_use_queued_targets(
+        agent_wf: List[Dict[str, Any]], agent_step: Dict[str, Any], ref_step: Dict[str, Any]
+    ) -> bool:
+        if agent_step.get("name") != "build_constraints" or ref_step.get("name") != "build_constraints":
+            return False
+        agent_args = agent_step.get("arguments", {}) or {}
+        ref_args = ref_step.get("arguments", {}) or {}
+        if str(agent_args.get("analysis_type", "")) not in {"ev_placement_l1", "ev_placement_l2"}:
+            return False
+        if agent_args.get("max_chargers") is not None or agent_args.get("min_total_kw") is not None:
+            return False
+        queued_targets = [
+            step for step in agent_wf
+            if step.get("name") == "set_ev_charger_placement_targets"
+            and step.get("success") is not False
+        ]
+        if not queued_targets:
+            return False
+        queued_args = queued_targets[-1].get("arguments", {}) or {}
+        for key in ("max_chargers", "min_total_kw"):
+            if key in ref_args:
+                if key not in queued_args:
+                    return False
+                if WorkflowComparator._is_numeric(queued_args.get(key)) and WorkflowComparator._is_numeric(ref_args.get(key)):
+                    if not WorkflowComparator._numeric_match(queued_args.get(key), ref_args.get(key), key):
+                        return False
+                    continue
+                if WorkflowComparator._normalize_arg(queued_args.get(key)) != WorkflowComparator._normalize_arg(ref_args.get(key)):
+                    return False
+        return True
+
+    @staticmethod
+    def _empty_feeder_reason(agent_wf: List[Dict], ref_wf: List[Dict]) -> str:
+        """
+        Why the run's final result came from a feeder with no load on it, or "".
+
+        load_distribution_network copies the loaded data into the feeder once, and
+        create_and_initialize_model copies the feeder into the optimization model once.
+        load_load after either step therefore never reaches the solver, yet the solver
+        still reports success. Only judged when the reference loads the data first.
+        """
+        ref_names = [step["name"] for step in ref_wf]
+        if "load_load" not in ref_names:
+            return ""
+        has_load = False
+        feeder_has_load = model_has_load = None
+        final: dict[str, bool | None] = {}
+        for step in agent_wf:
+            if step.get("success") is False:
+                continue
+            name = step["name"]
+            if name == "load_load":
+                has_load = True
+            elif name == "load_distribution_network":
+                feeder_has_load = has_load
+            elif name == "create_and_initialize_model":
+                model_has_load = feeder_has_load
+            elif name == "solve":
+                final["solve"] = model_has_load if model_has_load is not None else feeder_has_load
+            elif name == "calculate_total_power":
+                if (step.get("arguments") or {}).get("power_type") == "load":
+                    final["calculate_total_power"] = feeder_has_load
+        empty = [name for name, loaded in final.items() if loaded is False and name in ref_names]
+        if not empty:
+            return ""
+        return f"Empty feeder: {', '.join(empty)} ran on a feeder loaded before load_load"
+
+    @staticmethod
     def analyze(agent_wf: List[Dict], ref_wf: List[Dict], query_text: str = "") -> Tuple[bool, str, float]:
         """
-        Returns (success, reason, precision).
-        success (P@1): True if all ground-truth tools are present and matched.
-        precision: 1.0 only if the agent made no extra tool calls beyond the GT.
+        Returns (success, reason, precision) where:
+          - success (P@1): True if ALL ground-truth tools are present and
+            matched in the agent workflow, and the final result did not come
+            from a feeder without its load. Extra agent tools are allowed.
+          - precision: 1.0 only if every successful agent tool call is matched
+            to a required ground-truth step. Any extra call makes precision 0.0.
         """
+        ref_wf = WorkflowComparator._apply_line_multipliers(ref_wf)
+        agent_wf = WorkflowComparator._apply_line_multipliers(agent_wf)
+        # Deduplicate state changing
         ref_wf = WorkflowComparator._collapse_idempotent_ref_steps(ref_wf)
-        agent_wf = WorkflowComparator._collapse_idempotent_ref_steps(agent_wf)
-
         dedup = []
-        last_idxs = {s["name"]: i for i, s in enumerate(agent_wf) if s["name"] in STATE_CHANGING_TOOLS}
+        last_idxs = {s['name']: i for i, s in enumerate(
+            agent_wf) if s['name'] in STATE_CHANGING_TOOLS}
         for i, s in enumerate(agent_wf):
-            if s["name"] not in STATE_CHANGING_TOOLS or last_idxs[s["name"]] == i:
+            if s['name'] not in STATE_CHANGING_TOOLS or last_idxs[s['name']] == i:
                 dedup.append(s)
         agent_wf = dedup
 
         if not ref_wf:
             return True, "", 0.0 if agent_wf else 1.0
 
-        ref_feeder = next(
-            (s["arguments"].get("feeder") for s in ref_wf if s["name"] == "load_distribution_network"), None
-        )
+        ref_feeder = next((s["arguments"].get("feeder")
+                          for s in ref_wf if s["name"] == "load_distribution_network"), None)
 
-        agent_matched: set[int] = set()
+        # --- Match every GT tool against the agent workflow ---
+        agent_matched = set()
         failure_reasons: list[str] = []
-
         for ref_step in ref_wf:
             ref_name = ref_step["name"]
             found = False
@@ -338,45 +600,63 @@ class WorkflowComparator:
             for idx, agent_step in enumerate(agent_wf):
                 if idx in agent_matched:
                     continue
-                if agent_step["name"] == ref_name:
+                equivalent_match = WorkflowComparator._tools_equivalent(agent_step, ref_step, ref_wf)
+                if agent_step["name"] == ref_name or equivalent_match:
                     valid, msg = WorkflowComparator.args_match(
                         agent_step.get("arguments", {}),
                         ref_step.get("arguments", {}),
-                        ref_name, ref_feeder, query_text,
+                        agent_step["name"] if equivalent_match else ref_name,
+                        ref_feeder,
+                        query_text,
                     )
+                    if equivalent_match:
+                        valid = True
+                    if not valid and WorkflowComparator._ev_constraints_use_queued_targets(agent_wf, agent_step, ref_step):
+                        valid = True
                     if valid:
                         if agent_step.get("success") is False:
+                            # keep looking — a later retry of the same tool may have succeeded
                             continue
                         agent_matched.add(idx)
                         found = True
                         break
                     if msg and msg not in mismatch_reasons:
                         mismatch_reasons.append(msg)
-
-            if not found and WorkflowComparator._network_loaded_implicitly(agent_wf, ref_step):
-                found = True
+            if not found:
+                if WorkflowComparator._network_loaded_implicitly(agent_wf, ref_step):
+                    found = True
             if not found and ref_step.get("name") == "set_gfi_mode":
                 ref_args = ref_step.get("arguments", {}) or {}
                 mode = str(ref_args.get("mode", "")).lower()
-                if mode in {"pq", "base_pq"} and all(v in (None, "") for v in
-                                                       [v for k, v in ref_args.items() if k != "mode"]):
+                non_mode_vals = [v for k, v in ref_args.items() if k != "mode"]
+                if mode in {"pq", "base_pq"} and all(v in (None, "") for v in non_mode_vals):
                     found = True
+            if not found and ref_step.get("optional"):
+                # The question can be read with or without this step: neither missing nor extra
+                continue
             if not found:
-                reason = (f"Missing/mismatched tool {ref_name}: {'; '.join(mismatch_reasons)}"
-                          if mismatch_reasons else f"Missing tool {ref_name}")
+                # P@1 fails: a required GT tool is missing
+                if mismatch_reasons:
+                    reason = f"Missing/mismatched tool {ref_name}: {'; '.join(mismatch_reasons)}"
+                else:
+                    reason = f"Missing tool {ref_name}"
                 failure_reasons.append(reason)
 
+        empty_feeder = WorkflowComparator._empty_feeder_reason(agent_wf, ref_wf)
+        if empty_feeder:
+            failure_reasons.append(empty_feeder)
+
+        # --- P@1 passes: all GT tools are covered, on a feeder that carries its load ---
         if failure_reasons:
             return False, " | ".join(failure_reasons), 0.0
 
-        has_extras = any(idx not in agent_matched for idx in range(len(agent_wf)))
+        # Precision is strict workflow cleanliness: P@1 can tolerate extra
+        # calls, but Pr. is 1 only when there are no extra successful calls.
+        has_extras = any(idx not in agent_matched for idx, _ in enumerate(agent_wf))
         precision = 0.0 if has_extras else 1.0
+
         return True, "", precision
 
-
-# =============================================================================
-# Evaluator
-# =============================================================================
 
 def _workflow_from_tool_traces(tool_traces: list[dict]) -> list[dict]:
     return [
@@ -427,6 +707,7 @@ class Evaluator:
             gt_tools = [s.get("name") for s in gt_wf]
             agent_counts = Counter(agent_tools)
             gt_counts = Counter(gt_tools)
+            required_counts = Counter(s.get("name") for s in gt_wf if not s.get("optional"))
 
             rows.append({
                 "query_id": f"{query_id:03d}",
@@ -436,7 +717,7 @@ class Evaluator:
                 "precision": precision,
                 "failure_reason": reason,
                 "tool_calls": len(agent_wf),
-                "missing_tools": json.dumps(sorted(t for t, c in gt_counts.items() if agent_counts[t] < c)),
+                "missing_tools": json.dumps(sorted(t for t, c in required_counts.items() if agent_counts[t] < c)),
                 "extra_tools": json.dumps(sorted(t for t, c in agent_counts.items() if gt_counts[t] < c)),
                 "final_answer": str(data.get("final_answer") or ""),
                 "model": str(data.get("model") or ""),

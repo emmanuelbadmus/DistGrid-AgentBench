@@ -473,7 +473,15 @@
       },
       {
         "name": "update_network_voltages",
-        "arguments": {}
+        "arguments": {},
+        "optional": true
+      },
+      {
+        "name": "update_loads_curtailed_power",
+        "arguments": {
+          "analysis_type": "dhc_linf"
+        },
+        "optional": true
       }
     ]
   },
