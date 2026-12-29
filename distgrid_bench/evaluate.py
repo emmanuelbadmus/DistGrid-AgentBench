@@ -96,6 +96,8 @@ class WorkflowComparator:
         formats = [
             "%Y-%m-%d %H:%M:%S",
             "%Y-%m-%d %H:%M",
+            "%Y-%m-%d %I:%M:%S %p",
+            "%Y-%m-%d %I:%M %p",
             "%Y-%m-%d",
             "%m/%d/%Y %H:%M:%S",
             "%m/%d/%Y %I:%M:%S %p",
